@@ -59,6 +59,14 @@ export interface IStorage {
       totalVisitsToday: number;
       pendingPayments: number;
       teleConsultsToday: number;
+      totalPatients: number;
+      malePatients: number;
+      femalePatients: number;
+      avgPatientAge: number;
+    };
+    analytics: {
+      topDiagnosis: Array<{ tag: string; count: number }>;
+      topMedications: Array<{ name: string; count: number }>;
     };
   }>;
   
@@ -332,14 +340,14 @@ export class DatabaseStorage implements IStorage {
   async getDashboardData() {
     // Convert current time to IST for proper date comparisons
     const now = new Date();
-    const istNow = new Date(now.getTime() + (5.5 * 60 * 60 * 1000)); // Add 5:30 hours for IST
+    const istNow = new Date(now.getTime() + (5.5 * 60 * 60 * 1000));
     
     const todayIST = startOfDay(istNow);
     const tomorrowIST = endOfDay(addDays(istNow, 1));
     const tomorrowStart = startOfDay(addDays(istNow, 1));
     const tomorrowEnd = endOfDay(addDays(istNow, 1));
 
-    // Today's visits (filtered for today in IST)
+    // Today's visits
     const todayVisits = await db
       .select()
       .from(visits)
@@ -351,17 +359,10 @@ export class DatabaseStorage implements IStorage {
       )
       .orderBy(visits.visitDate);
 
-    // Enrich with patient and payment data
     const enrichedTodayVisits = await Promise.all(
       todayVisits.map(async (visit) => {
-        const [patient] = await db
-          .select()
-          .from(patients)
-          .where(eq(patients.id, visit.patientId));
-        const [payment] = await db
-          .select()
-          .from(payments)
-          .where(eq(payments.visitId, visit.id));
+        const [patient] = await db.select().from(patients).where(eq(patients.id, visit.patientId));
+        const [payment] = await db.select().from(payments).where(eq(payments.visitId, visit.id));
         return { ...visit, patient, payment };
       })
     );
@@ -370,25 +371,21 @@ export class DatabaseStorage implements IStorage {
     const tomorrowVisits = await db
       .select()
       .from(visits)
-      .where(
-        and(
-          gte(visits.visitDate, tomorrowStart),
-          lte(visits.visitDate, tomorrowEnd)
-        )
-      )
+      .where(and(gte(visits.visitDate, tomorrowStart), lte(visits.visitDate, tomorrowEnd)))
       .orderBy(visits.visitDate);
 
     const tomorrowRevisits = await Promise.all(
       tomorrowVisits.map(async (visit) => {
-        const [patient] = await db
-          .select()
-          .from(patients)
-          .where(eq(patients.id, visit.patientId));
+        const [patient] = await db.select().from(patients).where(eq(patients.id, visit.patientId));
         return { ...patient, nextVisit: visit };
       })
     );
 
-    // Today's tele-consults (IST date only)
+    // Get today's date as string for comparison (YYYY-MM-DD format)
+    const todayStr = todayIST.toISOString().split('T')[0];
+    const tomorrowStr = tomorrowStart.toISOString().split('T')[0];
+
+    // Today's tele-consults - use raw SQL for date comparison
     const todayTeleConsults = await db
       .select()
       .from(teleConsultRequests)
@@ -398,11 +395,11 @@ export class DatabaseStorage implements IStorage {
             eq(teleConsultRequests.status, "Approved"),
             eq(teleConsultRequests.status, "Requested")
           ),
-          sql`DATE(${teleConsultRequests.preferredDate} AT TIME ZONE 'Asia/Kolkata') = DATE(${todayIST} AT TIME ZONE 'Asia/Kolkata')`
+          sql`${teleConsultRequests.preferredDate}::text LIKE ${todayStr + '%'}`
         )
       );
 
-    // Tomorrow's tele-consults (IST date only)
+    // Tomorrow's tele-consults
     const tomorrowTeleConsultsData = await db
       .select()
       .from(teleConsultRequests)
@@ -412,15 +409,55 @@ export class DatabaseStorage implements IStorage {
             eq(teleConsultRequests.status, "Approved"),
             eq(teleConsultRequests.status, "Requested")
           ),
-          sql`DATE(${teleConsultRequests.preferredDate} AT TIME ZONE 'Asia/Kolkata') = DATE(${addDays(istNow, 1)} AT TIME ZONE 'Asia/Kolkata')`
+          sql`${teleConsultRequests.preferredDate}::text LIKE ${tomorrowStr + '%'}`
         )
       );
 
-    // Stats
+    // Pending payments
     const pendingPaymentsData = await db
       .select()
       .from(payments)
       .where(eq(payments.paymentStatus, "Pending"));
+
+    // Analytics: Top diagnosis tags
+    const allVisits = await db.select().from(visits);
+    const diagnosisCounts = new Map<string, number>();
+    allVisits.forEach((visit) => {
+      if (visit.diagnosisTags && Array.isArray(visit.diagnosisTags)) {
+        visit.diagnosisTags.forEach((tag) => {
+          diagnosisCounts.set(tag, (diagnosisCounts.get(tag) || 0) + 1);
+        });
+      }
+    });
+    const topDiagnosis = Array.from(diagnosisCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([tag, count]) => ({ tag, count }));
+
+    // Analytics: Patient demographics
+    const allPatients = await db.select().from(patients);
+    const maleCount = allPatients.filter((p) => p.gender === "Male").length;
+    const femaleCount = allPatients.filter((p) => p.gender === "Female").length;
+    const avgAge = allPatients
+      .filter((p) => p.dateOfBirth)
+      .reduce((sum, p) => {
+        const age = Math.floor((new Date().getTime() - new Date(p.dateOfBirth!).getTime()) / (1000 * 60 * 60 * 24 * 365.25));
+        return sum + age;
+      }, 0) / allPatients.filter((p) => p.dateOfBirth).length;
+
+    // Analytics: Most prescribed medications
+    const medicationCounts = new Map<string, number>();
+    allVisits.forEach((visit) => {
+      if (visit.medications && Array.isArray(visit.medications)) {
+        visit.medications.forEach((med: any) => {
+          medicationCounts.set(med.drugName, (medicationCounts.get(med.drugName) || 0) + 1);
+        });
+      }
+    });
+    const topMedications = Array.from(medicationCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([name, count]) => ({ name, count }));
 
     return {
       todayVisits: enrichedTodayVisits,
@@ -430,6 +467,14 @@ export class DatabaseStorage implements IStorage {
         totalVisitsToday: enrichedTodayVisits.length,
         pendingPayments: pendingPaymentsData.length,
         teleConsultsToday: todayTeleConsults.length,
+        totalPatients: allPatients.length,
+        malePatients: maleCount,
+        femalePatients: femaleCount,
+        avgPatientAge: Math.round(avgAge),
+      },
+      analytics: {
+        topDiagnosis,
+        topMedications,
       },
     };
   }

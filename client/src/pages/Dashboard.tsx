@@ -46,6 +46,14 @@ interface DashboardData {
     totalVisitsToday: number;
     pendingPayments: number;
     teleConsultsToday: number;
+    totalPatients: number;
+    malePatients: number;
+    femalePatients: number;
+    avgPatientAge: number;
+  };
+  analytics: {
+    topDiagnosis: Array<{ tag: string; count: number }>;
+    topMedications: Array<{ name: string; count: number }>;
   };
 }
 
@@ -353,7 +361,7 @@ export default function Dashboard() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <StatCard
           title="Today's Visits"
           value={data?.stats.totalVisitsToday || 0}
@@ -371,6 +379,12 @@ export default function Dashboard() {
           value={data?.stats.teleConsultsToday || 0}
           icon={Video}
           description="Video & phone calls"
+        />
+        <StatCard
+          title="Total Patients"
+          value={data?.stats.totalPatients || 0}
+          icon={Users}
+          description={`${data?.stats.malePatients || 0}M / ${data?.stats.femalePatients || 0}F`}
         />
       </div>
 
@@ -411,6 +425,26 @@ export default function Dashboard() {
         </div>
 
         <div className="space-y-4">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Top Diagnoses</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {data?.analytics.topDiagnosis && data.analytics.topDiagnosis.length > 0 ? (
+                <div className="space-y-2">
+                  {data.analytics.topDiagnosis.map(({ tag, count }) => (
+                    <div key={tag} className="flex items-center justify-between text-sm p-2 rounded-lg bg-muted/50">
+                      <span className="font-medium truncate">{tag}</span>
+                      <Badge variant="secondary" className="text-xs">{count}</Badge>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">No diagnosis data</p>
+              )}
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2">
