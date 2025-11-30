@@ -1,38 +1,421 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import {
+  users,
+  patients,
+  visits,
+  payments,
+  teleConsultRequests,
+  type User,
+  type UpsertUser,
+  type Patient,
+  type InsertPatient,
+  type Visit,
+  type InsertVisit,
+  type Payment,
+  type InsertPayment,
+  type TeleConsultRequest,
+  type InsertTeleConsultRequest,
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, and, gte, lte, desc, or, ilike, sql } from "drizzle-orm";
+import { startOfDay, endOfDay, addDays } from "date-fns";
 
 export interface IStorage {
+  // User operations (mandatory for Replit Auth)
   getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  upsertUser(user: UpsertUser): Promise<User>;
+  
+  // Patient operations
+  getPatients(): Promise<(Patient & { lastVisit?: Visit })[]>;
+  getPatient(id: string): Promise<(Patient & { visits: (Visit & { payment?: Payment })[]; teleConsultRequests: TeleConsultRequest[] }) | undefined>;
+  createPatient(patient: InsertPatient): Promise<Patient>;
+  updatePatient(id: string, patient: Partial<InsertPatient>): Promise<Patient>;
+  searchPatients(query: string): Promise<Patient[]>;
+  
+  // Visit operations
+  getVisits(): Promise<(Visit & { patient: Patient; payment?: Payment })[]>;
+  getVisit(id: string): Promise<(Visit & { payment?: Payment }) | undefined>;
+  getVisitsByPatient(patientId: string): Promise<(Visit & { payment?: Payment })[]>;
+  getTodayVisits(): Promise<(Visit & { patient: Patient; payment?: Payment })[]>;
+  createVisit(visit: InsertVisit): Promise<Visit>;
+  updateVisit(id: string, visit: Partial<InsertVisit>): Promise<Visit>;
+  
+  // Payment operations
+  getPaymentByVisit(visitId: string): Promise<Payment | undefined>;
+  createPayment(payment: InsertPayment): Promise<Payment>;
+  updatePayment(id: string, payment: Partial<InsertPayment>): Promise<Payment>;
+  
+  // TeleConsultRequest operations
+  getTeleConsultRequests(): Promise<(TeleConsultRequest & { patient: Patient })[]>;
+  getTeleConsultRequestsByPatient(patientId: string): Promise<TeleConsultRequest[]>;
+  createTeleConsultRequest(request: InsertTeleConsultRequest): Promise<TeleConsultRequest>;
+  updateTeleConsultRequest(id: string, request: Partial<InsertTeleConsultRequest>): Promise<TeleConsultRequest>;
+  
+  // Dashboard operations
+  getDashboardData(): Promise<{
+    todayVisits: (Visit & { patient: Patient; payment?: Payment })[];
+    tomorrowRevisits: (Patient & { nextVisit?: Visit })[];
+    tomorrowTeleConsults: number;
+    stats: {
+      totalVisitsToday: number;
+      pendingPayments: number;
+      teleConsultsToday: number;
+    };
+  }>;
+  
+  // Diagnosis tags
+  getDiagnosisTags(): Promise<string[]>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
-  }
-
+export class DatabaseStorage implements IStorage {
+  // User operations
   async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          ...userData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return user;
+  }
+
+  // Patient operations
+  async getPatients(): Promise<(Patient & { lastVisit?: Visit })[]> {
+    const allPatients = await db.select().from(patients).orderBy(desc(patients.createdAt));
+    
+    const patientsWithVisits = await Promise.all(
+      allPatients.map(async (patient) => {
+        const [lastVisit] = await db
+          .select()
+          .from(visits)
+          .where(eq(visits.patientId, patient.id))
+          .orderBy(desc(visits.visitDate))
+          .limit(1);
+        return { ...patient, lastVisit };
+      })
+    );
+    
+    return patientsWithVisits;
+  }
+
+  async getPatient(id: string): Promise<(Patient & { visits: (Visit & { payment?: Payment })[]; teleConsultRequests: TeleConsultRequest[] }) | undefined> {
+    const [patient] = await db.select().from(patients).where(eq(patients.id, id));
+    if (!patient) return undefined;
+
+    const patientVisits = await db
+      .select()
+      .from(visits)
+      .where(eq(visits.patientId, id))
+      .orderBy(desc(visits.visitDate));
+
+    const visitsWithPayments = await Promise.all(
+      patientVisits.map(async (visit) => {
+        const [payment] = await db
+          .select()
+          .from(payments)
+          .where(eq(payments.visitId, visit.id));
+        return { ...visit, payment };
+      })
+    );
+
+    const patientTeleConsults = await db
+      .select()
+      .from(teleConsultRequests)
+      .where(eq(teleConsultRequests.patientId, id))
+      .orderBy(desc(teleConsultRequests.createdAt));
+
+    return {
+      ...patient,
+      visits: visitsWithPayments,
+      teleConsultRequests: patientTeleConsults,
+    };
+  }
+
+  async createPatient(patient: InsertPatient): Promise<Patient> {
+    const [newPatient] = await db.insert(patients).values(patient).returning();
+    return newPatient;
+  }
+
+  async updatePatient(id: string, patient: Partial<InsertPatient>): Promise<Patient> {
+    const [updated] = await db
+      .update(patients)
+      .set({ ...patient, updatedAt: new Date() })
+      .where(eq(patients.id, id))
+      .returning();
+    return updated;
+  }
+
+  async searchPatients(query: string): Promise<Patient[]> {
+    return await db
+      .select()
+      .from(patients)
+      .where(
+        or(
+          ilike(patients.fullName, `%${query}%`),
+          ilike(patients.patientCode, `%${query}%`),
+          ilike(patients.primaryPhone, `%${query}%`)
+        )
+      )
+      .limit(20);
+  }
+
+  // Visit operations
+  async getVisits(): Promise<(Visit & { patient: Patient; payment?: Payment })[]> {
+    const allVisits = await db
+      .select()
+      .from(visits)
+      .orderBy(desc(visits.visitDate));
+
+    return await Promise.all(
+      allVisits.map(async (visit) => {
+        const [patient] = await db
+          .select()
+          .from(patients)
+          .where(eq(patients.id, visit.patientId));
+        const [payment] = await db
+          .select()
+          .from(payments)
+          .where(eq(payments.visitId, visit.id));
+        return { ...visit, patient, payment };
+      })
     );
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async getVisit(id: string): Promise<(Visit & { payment?: Payment }) | undefined> {
+    const [visit] = await db.select().from(visits).where(eq(visits.id, id));
+    if (!visit) return undefined;
+
+    const [payment] = await db
+      .select()
+      .from(payments)
+      .where(eq(payments.visitId, id));
+
+    return { ...visit, payment };
+  }
+
+  async getVisitsByPatient(patientId: string): Promise<(Visit & { payment?: Payment })[]> {
+    const patientVisits = await db
+      .select()
+      .from(visits)
+      .where(eq(visits.patientId, patientId))
+      .orderBy(desc(visits.visitDate));
+
+    return await Promise.all(
+      patientVisits.map(async (visit) => {
+        const [payment] = await db
+          .select()
+          .from(payments)
+          .where(eq(payments.visitId, visit.id));
+        return { ...visit, payment };
+      })
+    );
+  }
+
+  async getTodayVisits(): Promise<(Visit & { patient: Patient; payment?: Payment })[]> {
+    const today = new Date();
+    const start = startOfDay(today);
+    const end = endOfDay(today);
+
+    const todayVisits = await db
+      .select()
+      .from(visits)
+      .where(
+        and(
+          gte(visits.visitDate, start),
+          lte(visits.visitDate, end)
+        )
+      )
+      .orderBy(visits.visitDate);
+
+    return await Promise.all(
+      todayVisits.map(async (visit) => {
+        const [patient] = await db
+          .select()
+          .from(patients)
+          .where(eq(patients.id, visit.patientId));
+        const [payment] = await db
+          .select()
+          .from(payments)
+          .where(eq(payments.visitId, visit.id));
+        return { ...visit, patient, payment };
+      })
+    );
+  }
+
+  async createVisit(visit: InsertVisit): Promise<Visit> {
+    const [newVisit] = await db.insert(visits).values(visit).returning();
+    return newVisit;
+  }
+
+  async updateVisit(id: string, visit: Partial<InsertVisit>): Promise<Visit> {
+    const [updated] = await db
+      .update(visits)
+      .set({ ...visit, updatedAt: new Date() })
+      .where(eq(visits.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Payment operations
+  async getPaymentByVisit(visitId: string): Promise<Payment | undefined> {
+    const [payment] = await db
+      .select()
+      .from(payments)
+      .where(eq(payments.visitId, visitId));
+    return payment;
+  }
+
+  async createPayment(payment: InsertPayment): Promise<Payment> {
+    const [newPayment] = await db.insert(payments).values(payment).returning();
+    return newPayment;
+  }
+
+  async updatePayment(id: string, payment: Partial<InsertPayment>): Promise<Payment> {
+    const [updated] = await db
+      .update(payments)
+      .set({ ...payment, updatedAt: new Date() })
+      .where(eq(payments.id, id))
+      .returning();
+    return updated;
+  }
+
+  // TeleConsultRequest operations
+  async getTeleConsultRequests(): Promise<(TeleConsultRequest & { patient: Patient })[]> {
+    const requests = await db
+      .select()
+      .from(teleConsultRequests)
+      .orderBy(desc(teleConsultRequests.createdAt));
+
+    return await Promise.all(
+      requests.map(async (request) => {
+        const [patient] = await db
+          .select()
+          .from(patients)
+          .where(eq(patients.id, request.patientId));
+        return { ...request, patient };
+      })
+    );
+  }
+
+  async getTeleConsultRequestsByPatient(patientId: string): Promise<TeleConsultRequest[]> {
+    return await db
+      .select()
+      .from(teleConsultRequests)
+      .where(eq(teleConsultRequests.patientId, patientId))
+      .orderBy(desc(teleConsultRequests.createdAt));
+  }
+
+  async createTeleConsultRequest(request: InsertTeleConsultRequest): Promise<TeleConsultRequest> {
+    const [newRequest] = await db.insert(teleConsultRequests).values(request).returning();
+    return newRequest;
+  }
+
+  async updateTeleConsultRequest(id: string, request: Partial<InsertTeleConsultRequest>): Promise<TeleConsultRequest> {
+    const [updated] = await db
+      .update(teleConsultRequests)
+      .set({ ...request, updatedAt: new Date() })
+      .where(eq(teleConsultRequests.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Dashboard operations
+  async getDashboardData() {
+    const today = new Date();
+    const tomorrow = addDays(today, 1);
+    const tomorrowStart = startOfDay(tomorrow);
+    const tomorrowEnd = endOfDay(tomorrow);
+
+    // Today's visits
+    const todayVisits = await this.getTodayVisits();
+
+    // Tomorrow's revisits (patients with next_visit_date = tomorrow)
+    const allVisits = await db.select().from(visits);
+    const tomorrowRevisitVisits = allVisits.filter((v) => {
+      if (!v.nextVisitDate) return false;
+      const nextDate = new Date(v.nextVisitDate);
+      return nextDate >= tomorrowStart && nextDate <= tomorrowEnd;
+    });
+
+    const tomorrowRevisits = await Promise.all(
+      tomorrowRevisitVisits.map(async (visit) => {
+        const [patient] = await db
+          .select()
+          .from(patients)
+          .where(eq(patients.id, visit.patientId));
+        return { ...patient, nextVisit: visit };
+      })
+    );
+
+    // Tomorrow's tele-consults
+    const tomorrowTeleConsultsData = await db
+      .select()
+      .from(teleConsultRequests)
+      .where(
+        and(
+          or(
+            eq(teleConsultRequests.status, "Approved"),
+            eq(teleConsultRequests.status, "Requested")
+          ),
+          gte(teleConsultRequests.confirmedDatetime, tomorrowStart),
+          lte(teleConsultRequests.confirmedDatetime, tomorrowEnd)
+        )
+      );
+
+    // Stats
+    const pendingPaymentsData = await db
+      .select()
+      .from(payments)
+      .where(eq(payments.paymentStatus, "Pending"));
+
+    const todayStart = startOfDay(today);
+    const todayEnd = endOfDay(today);
+    const todayTeleConsults = await db
+      .select()
+      .from(teleConsultRequests)
+      .where(
+        and(
+          or(
+            eq(teleConsultRequests.status, "Approved"),
+            eq(teleConsultRequests.status, "Requested")
+          ),
+          gte(teleConsultRequests.confirmedDatetime, todayStart),
+          lte(teleConsultRequests.confirmedDatetime, todayEnd)
+        )
+      );
+
+    return {
+      todayVisits,
+      tomorrowRevisits,
+      tomorrowTeleConsults: tomorrowTeleConsultsData.length,
+      stats: {
+        totalVisitsToday: todayVisits.length,
+        pendingPayments: pendingPaymentsData.length,
+        teleConsultsToday: todayTeleConsults.length,
+      },
+    };
+  }
+
+  // Diagnosis tags
+  async getDiagnosisTags(): Promise<string[]> {
+    const allVisits = await db.select({ diagnosisTags: visits.diagnosisTags }).from(visits);
+    const tags = new Set<string>();
+    allVisits.forEach((visit) => {
+      if (visit.diagnosisTags && Array.isArray(visit.diagnosisTags)) {
+        visit.diagnosisTags.forEach((tag) => tags.add(tag));
+      }
+    });
+    return Array.from(tags).sort();
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

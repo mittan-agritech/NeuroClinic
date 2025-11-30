@@ -1,16 +1,241 @@
 import type { Express } from "express";
-import { createServer, type Server } from "http";
+import type { Server } from "http";
 import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
+import { insertPatientSchema, insertVisitSchema, insertPaymentSchema, insertTeleConsultRequestSchema } from "@shared/schema";
+import { differenceInHours } from "date-fns";
 
-export async function registerRoutes(
-  httpServer: Server,
-  app: Express
-): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+export async function registerRoutes(server: Server, app: Express): Promise<void> {
+  // Auth middleware
+  await setupAuth(app);
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // Auth routes
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
 
-  return httpServer;
+  // Dashboard
+  app.get("/api/dashboard", isAuthenticated, async (req, res) => {
+    try {
+      const data = await storage.getDashboardData();
+      res.json(data);
+    } catch (error) {
+      console.error("Error fetching dashboard:", error);
+      res.status(500).json({ message: "Failed to fetch dashboard data" });
+    }
+  });
+
+  // Diagnosis tags
+  app.get("/api/diagnosis-tags", isAuthenticated, async (req, res) => {
+    try {
+      const tags = await storage.getDiagnosisTags();
+      res.json(tags);
+    } catch (error) {
+      console.error("Error fetching diagnosis tags:", error);
+      res.status(500).json({ message: "Failed to fetch diagnosis tags" });
+    }
+  });
+
+  // Patient routes
+  app.get("/api/patients", isAuthenticated, async (req, res) => {
+    try {
+      const patients = await storage.getPatients();
+      res.json(patients);
+    } catch (error) {
+      console.error("Error fetching patients:", error);
+      res.status(500).json({ message: "Failed to fetch patients" });
+    }
+  });
+
+  app.get("/api/patients/:id", isAuthenticated, async (req, res) => {
+    try {
+      const patient = await storage.getPatient(req.params.id);
+      if (!patient) {
+        return res.status(404).json({ message: "Patient not found" });
+      }
+      res.json(patient);
+    } catch (error) {
+      console.error("Error fetching patient:", error);
+      res.status(500).json({ message: "Failed to fetch patient" });
+    }
+  });
+
+  app.post("/api/patients", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const parsed = insertPatientSchema.safeParse({
+        ...req.body,
+        createdByUserId: userId,
+      });
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid patient data", errors: parsed.error.errors });
+      }
+
+      const patient = await storage.createPatient(parsed.data);
+      res.status(201).json(patient);
+    } catch (error) {
+      console.error("Error creating patient:", error);
+      res.status(500).json({ message: "Failed to create patient" });
+    }
+  });
+
+  app.patch("/api/patients/:id", isAuthenticated, async (req, res) => {
+    try {
+      const patient = await storage.updatePatient(req.params.id, req.body);
+      res.json(patient);
+    } catch (error) {
+      console.error("Error updating patient:", error);
+      res.status(500).json({ message: "Failed to update patient" });
+    }
+  });
+
+  app.get("/api/patients/search", isAuthenticated, async (req, res) => {
+    try {
+      const query = req.query.q as string;
+      if (!query) {
+        return res.json([]);
+      }
+      const patients = await storage.searchPatients(query);
+      res.json(patients);
+    } catch (error) {
+      console.error("Error searching patients:", error);
+      res.status(500).json({ message: "Failed to search patients" });
+    }
+  });
+
+  // Visit routes
+  app.get("/api/visits", isAuthenticated, async (req, res) => {
+    try {
+      const visits = await storage.getVisits();
+      res.json(visits);
+    } catch (error) {
+      console.error("Error fetching visits:", error);
+      res.status(500).json({ message: "Failed to fetch visits" });
+    }
+  });
+
+  app.get("/api/visits/:id", isAuthenticated, async (req, res) => {
+    try {
+      const visit = await storage.getVisit(req.params.id);
+      if (!visit) {
+        return res.status(404).json({ message: "Visit not found" });
+      }
+      res.json(visit);
+    } catch (error) {
+      console.error("Error fetching visit:", error);
+      res.status(500).json({ message: "Failed to fetch visit" });
+    }
+  });
+
+  app.post("/api/visits", isAuthenticated, async (req, res) => {
+    try {
+      const { paymentMode, upiApp, ...visitData } = req.body;
+      
+      const parsed = insertVisitSchema.safeParse(visitData);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid visit data", errors: parsed.error.errors });
+      }
+
+      // Create the visit
+      const visit = await storage.createVisit(parsed.data);
+
+      // Create payment record
+      const isFollowup = parsed.data.isFollowupVisit === true;
+      const paymentData = {
+        visitId: visit.id,
+        patientId: parsed.data.patientId,
+        amount: isFollowup ? "0" : "2000",
+        currency: "INR",
+        paymentType: "Consultation" as const,
+        paymentMode: isFollowup ? null : paymentMode || null,
+        paymentStatus: isFollowup ? "Not required" : "Pending",
+        upiApp: paymentMode === "UPI" ? upiApp || null : null,
+      };
+
+      await storage.createPayment(paymentData);
+
+      res.status(201).json(visit);
+    } catch (error) {
+      console.error("Error creating visit:", error);
+      res.status(500).json({ message: "Failed to create visit" });
+    }
+  });
+
+  app.patch("/api/visits/:id", isAuthenticated, async (req, res) => {
+    try {
+      const visit = await storage.updateVisit(req.params.id, req.body);
+      res.json(visit);
+    } catch (error) {
+      console.error("Error updating visit:", error);
+      res.status(500).json({ message: "Failed to update visit" });
+    }
+  });
+
+  // Payment routes
+  app.get("/api/payments/:id", isAuthenticated, async (req, res) => {
+    try {
+      const payment = await storage.getPaymentByVisit(req.params.id);
+      if (!payment) {
+        return res.status(404).json({ message: "Payment not found" });
+      }
+      res.json(payment);
+    } catch (error) {
+      console.error("Error fetching payment:", error);
+      res.status(500).json({ message: "Failed to fetch payment" });
+    }
+  });
+
+  app.patch("/api/payments/:id", isAuthenticated, async (req, res) => {
+    try {
+      const payment = await storage.updatePayment(req.params.id, req.body);
+      res.json(payment);
+    } catch (error) {
+      console.error("Error updating payment:", error);
+      res.status(500).json({ message: "Failed to update payment" });
+    }
+  });
+
+  // Tele-consult request routes
+  app.get("/api/tele-consult-requests", isAuthenticated, async (req, res) => {
+    try {
+      const requests = await storage.getTeleConsultRequests();
+      res.json(requests);
+    } catch (error) {
+      console.error("Error fetching tele-consult requests:", error);
+      res.status(500).json({ message: "Failed to fetch tele-consult requests" });
+    }
+  });
+
+  app.post("/api/tele-consult-requests", isAuthenticated, async (req, res) => {
+    try {
+      const parsed = insertTeleConsultRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid request data", errors: parsed.error.errors });
+      }
+
+      const request = await storage.createTeleConsultRequest(parsed.data);
+      res.status(201).json(request);
+    } catch (error) {
+      console.error("Error creating tele-consult request:", error);
+      res.status(500).json({ message: "Failed to create tele-consult request" });
+    }
+  });
+
+  app.patch("/api/tele-consult-requests/:id", isAuthenticated, async (req, res) => {
+    try {
+      const request = await storage.updateTeleConsultRequest(req.params.id, req.body);
+      res.json(request);
+    } catch (error) {
+      console.error("Error updating tele-consult request:", error);
+      res.status(500).json({ message: "Failed to update tele-consult request" });
+    }
+  });
 }

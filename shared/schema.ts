@@ -1,18 +1,316 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { sql, relations } from "drizzle-orm";
+import {
+  pgTable,
+  text,
+  varchar,
+  timestamp,
+  boolean,
+  integer,
+  decimal,
+  jsonb,
+  index,
+  date,
+} from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// Session storage table for Replit Auth
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)]
+);
+
+// User storage table for Replit Auth
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  role: varchar("role", { length: 50 }).default("receptionist").notNull(), // 'doctor' or 'receptionist'
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+// Patients table
+export const patients = pgTable("patients", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  patientCode: varchar("patient_code", { length: 20 }).unique().notNull(),
+  fullName: varchar("full_name", { length: 255 }).notNull(),
+  gender: varchar("gender", { length: 20 }),
+  dateOfBirth: date("date_of_birth"),
+  maritalStatus: varchar("marital_status", { length: 50 }),
+  primaryPhone: varchar("primary_phone", { length: 20 }).notNull(),
+  alternatePhone: varchar("alternate_phone", { length: 20 }),
+  email: varchar("email", { length: 255 }),
+  addressLine1: text("address_line1"),
+  addressLine2: text("address_line2"),
+  city: varchar("city", { length: 100 }),
+  state: varchar("state", { length: 100 }),
+  pincode: varchar("pincode", { length: 10 }),
+  govtIdType: varchar("govt_id_type", { length: 50 }),
+  govtIdNumber: varchar("govt_id_number", { length: 100 }),
+  heightCm: decimal("height_cm", { precision: 5, scale: 2 }),
+  weightKg: decimal("weight_kg", { precision: 5, scale: 2 }),
+  bloodGroup: varchar("blood_group", { length: 10 }),
+  chronicConditions: text("chronic_conditions").array(),
+  allergies: text("allergies").array(),
+  pastSurgeries: text("past_surgeries").array(),
+  familyHistory: text("family_history"),
+  preferredContactMode: varchar("preferred_contact_mode", { length: 50 }),
+  whatsappNumber: varchar("whatsapp_number", { length: 20 }),
+  timePreference: varchar("time_preference", { length: 100 }),
+  createdByUserId: varchar("created_by_user_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
+// Visit types and statuses
+export const visitTypes = ["In-clinic", "Video", "Telephonic"] as const;
+export const visitStatuses = [
+  "Scheduled",
+  "Waiting",
+  "In Consultation",
+  "Completed",
+  "Follow-up Due",
+  "Cancelled",
+  "No-show",
+] as const;
+
+// Test record type
+export const testRecordSchema = z.object({
+  testName: z.string(),
+  testType: z.string().optional(),
+  date: z.string().optional(),
+  labName: z.string().optional(),
+});
+
+// Attachment type
+export const attachmentSchema = z.object({
+  fileUrl: z.string(),
+  fileType: z.string(),
+  label: z.string().optional(),
+  uploadedAt: z.string(),
+});
+
+// Medication type
+export const medicationSchema = z.object({
+  drugName: z.string(),
+  strength: z.string().optional(),
+  form: z.string().optional(),
+  dose: z.string().optional(),
+  frequency: z.string().optional(),
+  route: z.string().optional(),
+  durationDays: z.number().optional(),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+  specialInstructions: z.string().optional(),
+});
+
+// Visits table
+export const visits = pgTable("visits", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  patientId: varchar("patient_id").references(() => patients.id).notNull(),
+  visitDate: timestamp("visit_date").notNull(),
+  visitType: varchar("visit_type", { length: 50 }).notNull(),
+  status: varchar("status", { length: 50 }).default("Scheduled").notNull(),
+  chiefComplaint: text("chief_complaint"),
+  historyOfPresentIllness: text("history_of_present_illness"),
+  neurologicalExamination: text("neurological_examination"),
+  provisionalDiagnosis: text("provisional_diagnosis"),
+  finalDiagnosis: text("final_diagnosis"),
+  diagnosisTags: text("diagnosis_tags").array(),
+  testsAdvised: text("tests_advised"),
+  testsDone: jsonb("tests_done").$type<z.infer<typeof testRecordSchema>[]>(),
+  attachments: jsonb("attachments").$type<z.infer<typeof attachmentSchema>[]>(),
+  consultationNotes: text("consultation_notes"),
+  plan: text("plan"),
+  isFollowupVisit: boolean("is_followup_visit").default(false),
+  linkedFirstVisitId: varchar("linked_first_visit_id"),
+  nextVisitDate: date("next_visit_date"),
+  followupInstructions: text("followup_instructions"),
+  medications: jsonb("medications").$type<z.infer<typeof medicationSchema>[]>(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Payment types and statuses
+export const paymentTypes = [
+  "Consultation",
+  "Procedure",
+  "Surgery advance",
+  "Other",
+] as const;
+export const paymentModes = ["UPI", "Cash", "Card", "Other"] as const;
+export const paymentStatuses = [
+  "Not required",
+  "Pending",
+  "Paid",
+  "Partially Paid",
+  "Refunded",
+] as const;
+export const upiApps = ["GPay", "PhonePe", "Paytm", "Other"] as const;
+
+// Payments table
+export const payments = pgTable("payments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  visitId: varchar("visit_id").references(() => visits.id).notNull(),
+  patientId: varchar("patient_id").references(() => patients.id).notNull(),
+  amount: decimal("amount", { precision: 10, scale: 2 }).default("2000").notNull(),
+  currency: varchar("currency", { length: 10 }).default("INR").notNull(),
+  paymentType: varchar("payment_type", { length: 50 }).default("Consultation"),
+  paymentMode: varchar("payment_mode", { length: 50 }),
+  paymentStatus: varchar("payment_status", { length: 50 }).default("Pending").notNull(),
+  upiApp: varchar("upi_app", { length: 50 }),
+  transactionReference: varchar("transaction_reference", { length: 255 }),
+  paymentDate: timestamp("payment_date"),
+  remarks: text("remarks"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Tele-consult request statuses
+export const teleConsultStatuses = [
+  "Requested",
+  "Approved",
+  "Rescheduled by Doctor",
+  "Completed",
+  "Cancelled by Patient",
+  "Cancelled by Doctor",
+] as const;
+export const teleConsultModes = ["Video", "Phone"] as const;
+export const teleConsultSources = ["Public form", "Staff"] as const;
+
+// Tele-consult requests table
+export const teleConsultRequests = pgTable("tele_consult_requests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  patientId: varchar("patient_id").references(() => patients.id).notNull(),
+  requestSource: varchar("request_source", { length: 50 }).default("Staff"),
+  requestedDate: timestamp("requested_date").defaultNow(),
+  preferredDate: date("preferred_date"),
+  preferredTimeSlot: varchar("preferred_time_slot", { length: 100 }),
+  preferredMode: varchar("preferred_mode", { length: 50 }).default("Video"),
+  status: varchar("status", { length: 50 }).default("Requested").notNull(),
+  confirmedDatetime: timestamp("confirmed_datetime"),
+  consultChannel: varchar("consult_channel", { length: 100 }),
+  meetingLink: text("meeting_link"),
+  callInstructions: text("call_instructions"),
+  linkedVisitId: varchar("linked_visit_id").references(() => visits.id),
+  notesInternal: text("notes_internal"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Relations
+export const usersRelations = relations(users, ({ many }) => ({
+  createdPatients: many(patients),
+}));
+
+export const patientsRelations = relations(patients, ({ one, many }) => ({
+  createdBy: one(users, {
+    fields: [patients.createdByUserId],
+    references: [users.id],
+  }),
+  visits: many(visits),
+  payments: many(payments),
+  teleConsultRequests: many(teleConsultRequests),
+}));
+
+export const visitsRelations = relations(visits, ({ one, many }) => ({
+  patient: one(patients, {
+    fields: [visits.patientId],
+    references: [patients.id],
+  }),
+  linkedFirstVisit: one(visits, {
+    fields: [visits.linkedFirstVisitId],
+    references: [visits.id],
+    relationName: "linkedVisit",
+  }),
+  followupVisits: many(visits, { relationName: "linkedVisit" }),
+  payments: many(payments),
+  teleConsultRequest: one(teleConsultRequests),
+}));
+
+export const paymentsRelations = relations(payments, ({ one }) => ({
+  visit: one(visits, {
+    fields: [payments.visitId],
+    references: [visits.id],
+  }),
+  patient: one(patients, {
+    fields: [payments.patientId],
+    references: [patients.id],
+  }),
+}));
+
+export const teleConsultRequestsRelations = relations(
+  teleConsultRequests,
+  ({ one }) => ({
+    patient: one(patients, {
+      fields: [teleConsultRequests.patientId],
+      references: [patients.id],
+    }),
+    linkedVisit: one(visits, {
+      fields: [teleConsultRequests.linkedVisitId],
+      references: [visits.id],
+    }),
+  })
+);
+
+// Insert schemas
+export const insertUserSchema = createInsertSchema(users).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertPatientSchema = createInsertSchema(patients).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertVisitSchema = createInsertSchema(visits).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertPaymentSchema = createInsertSchema(payments).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertTeleConsultRequestSchema = createInsertSchema(
+  teleConsultRequests
+).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Types
+export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
+
+export type Patient = typeof patients.$inferSelect;
+export type InsertPatient = z.infer<typeof insertPatientSchema>;
+
+export type Visit = typeof visits.$inferSelect;
+export type InsertVisit = z.infer<typeof insertVisitSchema>;
+
+export type Payment = typeof payments.$inferSelect;
+export type InsertPayment = z.infer<typeof insertPaymentSchema>;
+
+export type TeleConsultRequest = typeof teleConsultRequests.$inferSelect;
+export type InsertTeleConsultRequest = z.infer<typeof insertTeleConsultRequestSchema>;
+
+export type TestRecord = z.infer<typeof testRecordSchema>;
+export type Attachment = z.infer<typeof attachmentSchema>;
+export type Medication = z.infer<typeof medicationSchema>;
