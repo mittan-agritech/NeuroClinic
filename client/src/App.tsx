@@ -14,6 +14,7 @@ import PatientCard from "@/pages/PatientCard";
 import PatientForm from "@/pages/PatientForm";
 import VisitForm from "@/pages/VisitForm";
 import Visits from "@/pages/Visits";
+import VisitDetails from "@/pages/VisitDetails";
 import TeleConsults from "@/pages/TeleConsults";
 import PublicTeleConsultForm from "@/pages/PublicTeleConsultForm";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,6 +41,7 @@ function AuthenticatedRoutes() {
         <Route path="/patients/:id/edit" component={PatientForm} />
         <Route path="/patients/:patientId/visits/new" component={VisitForm} />
         <Route path="/patients/:patientId/visits/:visitId/edit" component={VisitForm} />
+        <Route path="/visits/:id" component={VisitDetails} />
         <Route path="/visits" component={Visits} />
         <Route path="/tele-consults" component={TeleConsults} />
         <Route component={NotFound} />
