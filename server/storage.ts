@@ -338,16 +338,20 @@ export class DatabaseStorage implements IStorage {
     // Today's visits
     const todayVisits = await this.getTodayVisits();
 
-    // Tomorrow's revisits (patients with next_visit_date = tomorrow)
-    const allVisits = await db.select().from(visits);
-    const tomorrowRevisitVisits = allVisits.filter((v) => {
-      if (!v.nextVisitDate) return false;
-      const nextDate = new Date(v.nextVisitDate);
-      return nextDate >= tomorrowStart && nextDate <= tomorrowEnd;
-    });
+    // Tomorrow's visits (visits scheduled for tomorrow date, not nextVisitDate field)
+    const tomorrowVisits = await db
+      .select()
+      .from(visits)
+      .where(
+        and(
+          gte(visits.visitDate, tomorrowStart),
+          lte(visits.visitDate, tomorrowEnd)
+        )
+      )
+      .orderBy(visits.visitDate);
 
     const tomorrowRevisits = await Promise.all(
-      tomorrowRevisitVisits.map(async (visit) => {
+      tomorrowVisits.map(async (visit) => {
         const [patient] = await db
           .select()
           .from(patients)
@@ -356,7 +360,7 @@ export class DatabaseStorage implements IStorage {
       })
     );
 
-    // Tomorrow's tele-consults
+    // Tomorrow's tele-consults (check preferredDate field)
     const tomorrowTeleConsultsData = await db
       .select()
       .from(teleConsultRequests)
@@ -366,8 +370,8 @@ export class DatabaseStorage implements IStorage {
             eq(teleConsultRequests.status, "Approved"),
             eq(teleConsultRequests.status, "Requested")
           ),
-          gte(teleConsultRequests.confirmedDatetime, tomorrowStart),
-          lte(teleConsultRequests.confirmedDatetime, tomorrowEnd)
+          gte(teleConsultRequests.preferredDate, tomorrowStart),
+          lte(teleConsultRequests.preferredDate, tomorrowEnd)
         )
       );
 
@@ -379,6 +383,7 @@ export class DatabaseStorage implements IStorage {
 
     const todayStart = startOfDay(today);
     const todayEnd = endOfDay(today);
+    // Today's tele-consults (check preferredDate field)
     const todayTeleConsults = await db
       .select()
       .from(teleConsultRequests)
@@ -388,8 +393,8 @@ export class DatabaseStorage implements IStorage {
             eq(teleConsultRequests.status, "Approved"),
             eq(teleConsultRequests.status, "Requested")
           ),
-          gte(teleConsultRequests.confirmedDatetime, todayStart),
-          lte(teleConsultRequests.confirmedDatetime, todayEnd)
+          gte(teleConsultRequests.preferredDate, todayStart),
+          lte(teleConsultRequests.preferredDate, todayEnd)
         )
       );
 
