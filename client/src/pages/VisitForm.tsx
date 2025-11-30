@@ -218,9 +218,14 @@ export default function VisitForm() {
 
   const mutation = useMutation({
     mutationFn: async (values: VisitFormValues) => {
+      // Convert datetime-local string to ISO format properly
+      // datetime-local format is "YYYY-MM-DDTHH:mm", but Date needs seconds
+      const dateString = values.visitDate.includes(':') && values.visitDate.split(':').length === 2 
+        ? values.visitDate + ':00' 
+        : values.visitDate;
       const payload = {
         patientId,
-        visitDate: new Date(values.visitDate).toISOString(),
+        visitDate: new Date(dateString).toISOString(),
         visitType: values.visitType,
         status: values.status || "Scheduled",
         chiefComplaint: values.chiefComplaint || null,
