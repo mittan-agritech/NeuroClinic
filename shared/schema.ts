@@ -274,11 +274,20 @@ export const insertPatientSchema = createInsertSchema(patients).omit({
   updatedAt: true,
 });
 
-export const insertVisitSchema = createInsertSchema(visits).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
+export const insertVisitSchema = createInsertSchema(visits)
+  .omit({
+    id: true,
+    createdAt: true,
+    updatedAt: true,
+  })
+  .extend({
+    visitDate: z.union([z.string(), z.date()]).transform((val) => 
+      typeof val === 'string' ? new Date(val) : val
+    ),
+    nextVisitDate: z.union([z.string(), z.date(), z.null(), z.undefined()]).optional().transform((val) =>
+      val ? (typeof val === 'string' ? val.split('T')[0] : val) : undefined
+    ),
+  });
 
 export const insertPaymentSchema = createInsertSchema(payments).omit({
   id: true,
