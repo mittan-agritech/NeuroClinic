@@ -33,7 +33,7 @@ export interface IStorage {
   
   // Visit operations
   getVisits(): Promise<(Visit & { patient: Patient; payment?: Payment })[]>;
-  getVisit(id: string): Promise<(Visit & { payment?: Payment }) | undefined>;
+  getVisit(id: string): Promise<(Visit & { patient: Patient; payment?: Payment }) | undefined>;
   getVisitsByPatient(patientId: string): Promise<(Visit & { payment?: Payment })[]>;
   getTodayVisits(): Promise<(Visit & { patient: Patient; payment?: Payment })[]>;
   createVisit(visit: InsertVisit): Promise<Visit>;
@@ -198,16 +198,21 @@ export class DatabaseStorage implements IStorage {
     );
   }
 
-  async getVisit(id: string): Promise<(Visit & { payment?: Payment }) | undefined> {
+  async getVisit(id: string): Promise<(Visit & { patient: Patient; payment?: Payment }) | undefined> {
     const [visit] = await db.select().from(visits).where(eq(visits.id, id));
     if (!visit) return undefined;
+
+    const [patient] = await db
+      .select()
+      .from(patients)
+      .where(eq(patients.id, visit.patientId));
 
     const [payment] = await db
       .select()
       .from(payments)
       .where(eq(payments.visitId, id));
 
-    return { ...visit, payment };
+    return { ...visit, patient, payment };
   }
 
   async getVisitsByPatient(patientId: string): Promise<(Visit & { payment?: Payment })[]> {
