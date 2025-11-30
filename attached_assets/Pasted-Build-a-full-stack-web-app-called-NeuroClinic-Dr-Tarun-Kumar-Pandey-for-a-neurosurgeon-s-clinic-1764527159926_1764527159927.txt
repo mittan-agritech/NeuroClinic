@@ -1,0 +1,111 @@
+Build a full-stack web app called “NeuroClinic – Dr. Tarun Kumar Pandey” for a neurosurgeon’s clinic to manage patient records, visits, and tele / video consultations.
+
+Users:
+	•	Doctor (admin, full access)
+	•	Receptionist/Assistant (create/update visits, payments, schedule teleconsults, no app settings)
+
+Main features:
+	1.	Dashboard
+	•	Show today’s date and greeting.
+	•	List all visits scheduled or created for today as “patient cards” with:
+	•	patient name, age, patient code
+	•	visit type (In-clinic / Video / Telephonic)
+	•	appointment time or arrival time
+	•	visit status (Scheduled / Waiting / In Consultation / Completed / Follow-up Due / Cancelled / No-show)
+	•	payment banner: amount, payment mode (UPI / Cash / Card / Other), payment status (Not required / Pending / Paid / Partially Paid / Refunded)
+	•	Allow quick actions on each card:
+	•	change status with a dropdown
+	•	open full patient card in a separate page
+	•	mark payment as received
+	•	Show a “Expected revisits tomorrow” panel:
+	•	count of revisits where visit.next_visit_date is tomorrow
+	•	list of those patients
+	•	count of tele / video consultations scheduled for tomorrow.
+	2.	Data models
+	•	patients collection:
+	•	full_name, gender, date_of_birth, age (computed), marital_status
+	•	primary_phone, alternate_phone, email
+	•	address_line1, address_line2, city, state, pincode
+	•	patient_code (short unique string)
+	•	govt_id_type, govt_id_number
+	•	height_cm, weight_kg, bmi (auto computed from height and weight), blood_group
+	•	chronic_conditions, allergies, past_surgeries, family_history
+	•	preferred_contact_mode, whatsapp_number, time_preference
+	•	created_at, updated_at, created_by_user_id
+	•	visits collection:
+	•	patient_id (relation to patients)
+	•	visit_date (datetime)
+	•	visit_type (In-clinic / Video / Telephonic)
+	•	status (Scheduled / Waiting / In Consultation / Completed / Follow-up Due / Cancelled / No-show)
+	•	chief_complaint
+	•	history_of_present_illness
+	•	neurological_examination (text field)
+	•	provisional_diagnosis
+	•	final_diagnosis
+	•	diagnosis_tags (array of strings)
+	•	tests_advised (text)
+	•	tests_done (array of {test_name, test_type, date, lab_name})
+	•	attachments (array of {file_url, file_type, label, uploaded_at})
+	•	consultation_notes
+	•	plan
+	•	is_followup_visit (boolean)
+	•	linked_first_visit_id (visit id)
+	•	next_visit_date
+	•	followup_instructions
+	•	medications: array of {
+drug_name, strength, form, dose, frequency, route, duration_days,
+start_date, end_date, special_instructions
+}
+	•	created_at, updated_at
+	•	payments collection:
+	•	visit_id, patient_id
+	•	amount (default 2000 INR)
+	•	currency (INR)
+	•	payment_type (Consultation / Procedure / Surgery advance / Other)
+	•	payment_mode (UPI / Cash / Card / Other)
+	•	payment_status (Not required / Pending / Paid / Partially Paid / Refunded)
+	•	upi_app (GPay / PhonePe / Paytm / Other)
+	•	transaction_reference
+	•	payment_date
+	•	remarks
+	•	created_at, updated_at
+	•	tele_consult_requests collection:
+	•	patient_id
+	•	request_source (Public form / Staff)
+	•	requested_date
+	•	preferred_date, preferred_time_slot, preferred_mode (Video / Phone)
+	•	status (Requested / Approved / Rescheduled by Doctor / Completed / Cancelled by Patient / Cancelled by Doctor)
+	•	confirmed_datetime
+	•	consult_channel (e.g. WhatsApp video, Google Meet)
+	•	meeting_link or call_instructions
+	•	linked_visit_id
+	•	notes_internal
+	•	created_at, updated_at
+	3.	Business logic
+	•	Default consultation fee is ₹2000 per visit.
+	•	Implement a rule: if a new visit is created for a patient within 2 days (48 hours) of the first paid visit for that episode, then mark it as a “Free re-consultation”:
+	•	set visits.is_followup_visit = true
+	•	visits.linked_first_visit_id = id of the original paid visit
+	•	create payment record with payment_status = “Not required” and amount 0, or handle this by not requiring a payment.
+	•	display a visible badge “Free re-consultation (within 2 days of first visit)” on that visit.
+	•	When creating a new visit for an existing patient, show a banner with last visit date and whether it is eligible for free re-consult, with a toggle “Treat as free follow-up”.
+	4.	Screens
+	•	Dashboard as described above.
+	•	Patient directory:
+	•	Search by name, phone, patient_code.
+	•	Filter by diagnosis_tags and last visit date.
+	•	Show columns: name, age, phone, last_visit_date, next_visit_date, tags.
+	•	Patient card page:
+	•	Header: basic info, BMI, blood group, chronic conditions, allergies.
+	•	Tabs: Overview, Visits, Medications, Tests & Attachments.
+	•	Overview tab shows next_visit_date and upcoming tele / video consults.
+	•	Visits tab shows timeline of all visits; clicking a visit opens full visit details with notes, attachments, medications, and payment.
+	•	Tele / video consult requests screen:
+	•	List all tele_consult_requests with status Requested or Approved.
+	•	Actions: Approve, suggest new time, cancel.
+	•	On completion of a tele / video consult, create a visit record linked to the tele_consult_request.
+	5.	Attachments
+	•	Allow uploading images and PDF files per visit under attachments.
+	•	Files should be stored in a secure storage and referenced by URL in the database.
+
+Please generate the full UI, database models and CRUD endpoints, and deploy a working web app with authentication (Email + Password or simple passwordless magic link) suitable for use in a small clinic.
