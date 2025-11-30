@@ -330,15 +330,43 @@ export class DatabaseStorage implements IStorage {
 
   // Dashboard operations
   async getDashboardData() {
-    const today = new Date();
-    const tomorrow = addDays(today, 1);
-    const tomorrowStart = startOfDay(tomorrow);
-    const tomorrowEnd = endOfDay(tomorrow);
+    // Convert current time to IST for proper date comparisons
+    const now = new Date();
+    const istNow = new Date(now.getTime() + (5.5 * 60 * 60 * 1000)); // Add 5:30 hours for IST
+    
+    const todayIST = startOfDay(istNow);
+    const tomorrowIST = endOfDay(addDays(istNow, 1));
+    const tomorrowStart = startOfDay(addDays(istNow, 1));
+    const tomorrowEnd = endOfDay(addDays(istNow, 1));
 
-    // Today's visits
-    const todayVisits = await this.getTodayVisits();
+    // Today's visits (filtered for today in IST)
+    const todayVisits = await db
+      .select()
+      .from(visits)
+      .where(
+        and(
+          gte(visits.visitDate, todayIST),
+          lte(visits.visitDate, tomorrowIST)
+        )
+      )
+      .orderBy(visits.visitDate);
 
-    // Tomorrow's visits (visits scheduled for tomorrow date, not nextVisitDate field)
+    // Enrich with patient and payment data
+    const enrichedTodayVisits = await Promise.all(
+      todayVisits.map(async (visit) => {
+        const [patient] = await db
+          .select()
+          .from(patients)
+          .where(eq(patients.id, visit.patientId));
+        const [payment] = await db
+          .select()
+          .from(payments)
+          .where(eq(payments.visitId, visit.id));
+        return { ...visit, patient, payment };
+      })
+    );
+
+    // Tomorrow's visits
     const tomorrowVisits = await db
       .select()
       .from(visits)
@@ -360,30 +388,7 @@ export class DatabaseStorage implements IStorage {
       })
     );
 
-    // Tomorrow's tele-consults (check preferredDate field)
-    const tomorrowTeleConsultsData = await db
-      .select()
-      .from(teleConsultRequests)
-      .where(
-        and(
-          or(
-            eq(teleConsultRequests.status, "Approved"),
-            eq(teleConsultRequests.status, "Requested")
-          ),
-          gte(teleConsultRequests.preferredDate, tomorrowStart),
-          lte(teleConsultRequests.preferredDate, tomorrowEnd)
-        )
-      );
-
-    // Stats
-    const pendingPaymentsData = await db
-      .select()
-      .from(payments)
-      .where(eq(payments.paymentStatus, "Pending"));
-
-    const todayStart = startOfDay(today);
-    const todayEnd = endOfDay(today);
-    // Today's tele-consults (check preferredDate field)
+    // Today's tele-consults (IST date only)
     const todayTeleConsults = await db
       .select()
       .from(teleConsultRequests)
@@ -393,17 +398,36 @@ export class DatabaseStorage implements IStorage {
             eq(teleConsultRequests.status, "Approved"),
             eq(teleConsultRequests.status, "Requested")
           ),
-          gte(teleConsultRequests.preferredDate, todayStart),
-          lte(teleConsultRequests.preferredDate, todayEnd)
+          sql`DATE(${teleConsultRequests.preferredDate} AT TIME ZONE 'Asia/Kolkata') = DATE(${todayIST} AT TIME ZONE 'Asia/Kolkata')`
         )
       );
 
+    // Tomorrow's tele-consults (IST date only)
+    const tomorrowTeleConsultsData = await db
+      .select()
+      .from(teleConsultRequests)
+      .where(
+        and(
+          or(
+            eq(teleConsultRequests.status, "Approved"),
+            eq(teleConsultRequests.status, "Requested")
+          ),
+          sql`DATE(${teleConsultRequests.preferredDate} AT TIME ZONE 'Asia/Kolkata') = DATE(${addDays(istNow, 1)} AT TIME ZONE 'Asia/Kolkata')`
+        )
+      );
+
+    // Stats
+    const pendingPaymentsData = await db
+      .select()
+      .from(payments)
+      .where(eq(payments.paymentStatus, "Pending"));
+
     return {
-      todayVisits,
+      todayVisits: enrichedTodayVisits,
       tomorrowRevisits,
       tomorrowTeleConsults: tomorrowTeleConsultsData.length,
       stats: {
-        totalVisitsToday: todayVisits.length,
+        totalVisitsToday: enrichedTodayVisits.length,
         pendingPayments: pendingPaymentsData.length,
         teleConsultsToday: todayTeleConsults.length,
       },
