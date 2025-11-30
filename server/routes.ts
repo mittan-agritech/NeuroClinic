@@ -195,7 +195,17 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
 
   app.patch("/api/payments/:id", isAuthenticated, async (req, res) => {
     try {
-      const payment = await storage.updatePayment(req.params.id, req.body);
+      const { paymentStatus, paymentDate, paymentMode, transactionReference, upiApp } = req.body;
+      
+      // Build update object with only provided fields
+      const updateData: Partial<InsertPayment> = {};
+      if (paymentStatus !== undefined) updateData.paymentStatus = paymentStatus;
+      if (paymentDate !== undefined) updateData.paymentDate = paymentDate ? new Date(paymentDate) : undefined;
+      if (paymentMode !== undefined) updateData.paymentMode = paymentMode;
+      if (transactionReference !== undefined) updateData.transactionReference = transactionReference;
+      if (upiApp !== undefined) updateData.upiApp = upiApp;
+      
+      const payment = await storage.updatePayment(req.params.id, updateData);
       res.json(payment);
     } catch (error) {
       console.error("Error updating payment:", error);
