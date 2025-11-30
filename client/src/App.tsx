@@ -15,6 +15,7 @@ import PatientForm from "@/pages/PatientForm";
 import VisitForm from "@/pages/VisitForm";
 import Visits from "@/pages/Visits";
 import TeleConsults from "@/pages/TeleConsults";
+import PublicTeleConsultForm from "@/pages/PublicTeleConsultForm";
 import { Skeleton } from "@/components/ui/skeleton";
 
 function LoadingScreen() {
@@ -57,6 +58,7 @@ function Router() {
   if (!isAuthenticated) {
     return (
       <Switch>
+        <Route path="/teleconsult" component={PublicTeleConsultForm} />
         <Route path="/" component={Landing} />
         <Route component={Landing} />
       </Switch>
