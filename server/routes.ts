@@ -8,9 +8,116 @@ import { z } from "zod";
 import passport from "passport";
 import { hashPassword } from "./auth";
 
+async function initializeTestData() {
+  try {
+    const existingPatients = await storage.getPatients();
+    if (existingPatients.length > 0) {
+      return; // Data already seeded
+    }
+
+    const doctorUser = await storage.getUserByEmail("doctor@neuroclinic.local");
+    if (!doctorUser) return;
+
+    const patientNames = [
+      { name: "Rajesh Kumar Sharma", gender: "Male", dob: "1975-03-15", phone: "9876543210", city: "Delhi" },
+      { name: "Priya Desai", gender: "Female", dob: "1982-07-22", phone: "9876543211", city: "Mumbai" },
+      { name: "Amit Patel", gender: "Male", dob: "1988-11-08", phone: "9876543212", city: "Bangalore" },
+      { name: "Meera Gupta", gender: "Female", dob: "1995-06-30", phone: "9876543213", city: "Pune" },
+      { name: "Vikram Singh", gender: "Male", dob: "1970-01-12", phone: "9876543214", city: "Chennai" },
+    ];
+
+    const colors = ["#ff0000", "#0000ff", "#00ff00", "#ffff00", "#ff00ff"];
+    const patientIds: string[] = [];
+
+    for (let i = 0; i < patientNames.length; i++) {
+      const p = patientNames[i];
+      const patient = await storage.createPatient({
+        fullName: p.name,
+        gender: p.gender,
+        dateOfBirth: p.dob,
+        maritalStatus: i % 2 === 0 ? "Married" : "Single",
+        primaryPhone: p.phone,
+        alternatePhone: `912345678${i}`,
+        email: `${p.name.toLowerCase().replace(" ", ".")}@email.com`,
+        city: p.city,
+        state: i === 0 ? "Delhi" : i === 1 ? "Maharashtra" : i === 2 ? "Karnataka" : i === 3 ? "Maharashtra" : "Tamil Nadu",
+        pincode: `${400000 + i}`,
+        bloodGroup: ["O+", "B+", "AB+", "A+", "O-"][i],
+        govtIdType: "Aadhaar",
+        govtIdNumber: `${123456789000 + i}`,
+        heightCm: `${160 + i * 2}`,
+        weightKg: `${60 + i * 3}`,
+        chronicConditions: i % 2 === 0 ? ["Hypertension"] : ["Migraine"],
+        allergies: ["Penicillin"],
+        pastSurgeries: ["None"],
+        familyHistory: "Medical history present",
+        profileImageUrl: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Crect fill='${colors[i]}' width='100' height='100'/%3E%3C/svg%3E`,
+      });
+      patientIds.push(patient.id);
+    }
+
+    const today = new Date("2025-12-01");
+    const visitTypes = ["In-clinic", "Video"];
+
+    for (let pIdx = 0; pIdx < patientIds.length; pIdx++) {
+      for (let dayOffset = 0; dayOffset < 3; dayOffset++) {
+        const visitDate = new Date(today);
+        visitDate.setDate(visitDate.getDate() + dayOffset);
+        visitDate.setHours(17 + dayOffset, 0, 0, 0);
+
+        const visit = await storage.createVisit({
+          patientId: patientIds[pIdx],
+          visitType: visitTypes[dayOffset % 2],
+          visitDate: visitDate.toISOString(),
+          status: dayOffset === 0 ? "Completed" : "Scheduled",
+          chiefComplaint: "Regular checkup",
+          examination: "Patient stable",
+          finalDiagnosis: dayOffset === 0 ? "Mild tension headache" : undefined,
+          diagnosisTags: dayOffset === 0 ? ["Headache"] : [],
+          medications: dayOffset === 0 ? [{ drugName: "Ibuprofen", strength: "400mg", form: "Tablet", dose: "1", frequency: "TDS", durationDays: 7 }] : [],
+          notes: "Follow-up advised",
+          isFollowupVisit: dayOffset > 0,
+        });
+
+        if (dayOffset === 0) {
+          await storage.createPayment({
+            visitId: visit.id,
+            amount: "2000.00",
+            paymentMode: ["UPI", "Cash"][pIdx % 2],
+            paymentStatus: "Paid",
+            upiApp: pIdx % 2 === 0 ? "Google Pay" : "PhonePe",
+          });
+        }
+      }
+    }
+
+    for (let pIdx = 0; pIdx < patientIds.length; pIdx++) {
+      const consultDate = new Date(today);
+      consultDate.setDate(consultDate.getDate() + (pIdx % 3) + 1);
+      consultDate.setHours(19, 0, 0, 0);
+
+      await storage.createTeleConsultRequest({
+        patientId: patientIds[pIdx],
+        requestedDate: consultDate,
+        consultationType: pIdx % 2 === 0 ? "Video" : "Telephonic",
+        status: ["Scheduled", "Completed"][pIdx % 2],
+        meetingLink: `https://meet.example.com/${Math.random().toString(36).slice(2, 9)}`,
+        notes: "Patient requested follow-up",
+      });
+    }
+
+    console.log("Test data initialized successfully!");
+  } catch (error) {
+    console.error("Error initializing test data:", error);
+  }
+}
+
 export async function registerRoutes(server: Server, app: Express): Promise<void> {
   // Auth middleware
   await setupAuth(app);
+  
+  // Initialize test data if needed
+  await initializeTestData();
 
   // Local auth signup route
   app.post("/api/auth/signup", async (req: any, res) => {
