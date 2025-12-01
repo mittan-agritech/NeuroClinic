@@ -145,6 +145,16 @@ export const testLibrary = pgTable("test_library", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Settings table (Doctor clinic settings)
+export const settings = pgTable("settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  key: varchar("key", { length: 100 }).notNull().unique(),
+  value: text("value").notNull(),
+  description: text("description"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Test prescription type (used in visits)
 export const testPrescriptionSchema = z.object({
   id: z.string().optional(), // Reference to test library
