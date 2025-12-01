@@ -322,20 +322,14 @@ export default function VisitDetailsPage() {
                   </Badge>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-xs text-muted-foreground">Date & Time</p>
-                  <p className="text-sm font-medium">{formatDateTimeIST(visit.visitDate)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Duration (minutes)</p>
-                  <p className="text-sm font-medium">{visit.durationMinutes || "-"}</p>
-                </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Date & Time</p>
+                <p className="text-sm font-medium">{formatDateTimeIST(visit.visitDate)}</p>
               </div>
-              {visit.followUpDate && (
+              {visit.nextVisitDate && (
                 <div>
-                  <p className="text-xs text-muted-foreground">Follow-up Date</p>
-                  <p className="text-sm font-medium">{formatDate(new Date(visit.followUpDate))}</p>
+                  <p className="text-xs text-muted-foreground">Next Visit Date</p>
+                  <p className="text-sm font-medium">{visit.nextVisitDate}</p>
                 </div>
               )}
             </CardContent>
@@ -357,9 +351,9 @@ export default function VisitDetailsPage() {
               />
               <Separator className="my-4" />
               <InfoSection
-                title="Physical Examination"
+                title="Neurological Examination"
                 icon={Stethoscope}
-                content={visit.physicalExamination}
+                content={visit.neurologicalExamination}
               />
               <Separator className="my-4" />
               <InfoSection
@@ -384,10 +378,10 @@ export default function VisitDetailsPage() {
                   </div>
                 </>
               )}
-              {visit.notes && (
+              {visit.consultationNotes && (
                 <>
                   <Separator className="my-4" />
-                  <InfoSection title="Notes" icon={FileText} content={visit.notes} />
+                  <InfoSection title="Consultation Notes" icon={FileText} content={visit.consultationNotes} />
                 </>
               )}
             </CardContent>

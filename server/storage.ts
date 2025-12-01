@@ -599,8 +599,8 @@ export class DatabaseStorage implements IStorage {
       earnings[date].count++;
 
       if (payment?.paymentStatus === "Paid") {
-        totalEarnings += payment.paymentAmount || 2000;
-        earnings[date].amount += payment.paymentAmount || 2000;
+        totalEarnings += parseFloat(payment.amount) || 2000;
+        earnings[date].amount += parseFloat(payment.amount) || 2000;
       }
 
       visitTypes[visit.visitType] = (visitTypes[visit.visitType] || 0) + 1;
