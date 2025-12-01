@@ -66,8 +66,8 @@ function generateGoogleCalendarUrl(
   patientName: string,
   consultChannel: string | null
 ): string {
-  // Calculate end time (1 hour after start)
-  const endDateTime = new Date(startDateTime.getTime() + 60 * 60 * 1000);
+  // Calculate end time (15 minutes after start for tele-consultation)
+  const endDateTime = new Date(startDateTime.getTime() + 15 * 60 * 1000);
 
   // Format dates for Google Calendar (YYYYMMDDTHHmmssZ format)
   const formatGoogleDateTime = (date: Date) => {
@@ -102,8 +102,8 @@ function downloadICSFile(
   patientName: string,
   consultChannel: string | null
 ) {
-  // Calculate end time (1 hour after start)
-  const endDateTime = new Date(startDateTime.getTime() + 60 * 60 * 1000);
+  // Calculate end time (15 minutes after start for tele-consultation)
+  const endDateTime = new Date(startDateTime.getTime() + 15 * 60 * 1000);
   // Calculate alarm time (30 minutes before)
   const alarmDateTime = new Date(startDateTime.getTime() - 30 * 60 * 1000);
 
