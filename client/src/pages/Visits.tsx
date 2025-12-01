@@ -37,6 +37,7 @@ import {
   formatCurrency,
   cn,
 } from "@/lib/utils";
+import { formatTimeIST } from "@/lib/timezone";
 import type { Visit, Patient, Payment } from "@shared/schema";
 import { visitStatuses, visitTypes } from "@shared/schema";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
