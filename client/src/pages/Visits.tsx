@@ -96,10 +96,9 @@ export default function Visits() {
     let matchesDate = true;
     if (selectedDate) {
       const visitDate = parseISO(visit.visitDate as unknown as string);
-      matchesDate = isWithinInterval(visitDate, {
-        start: startOfDay(selectedDate),
-        end: endOfDay(selectedDate),
-      });
+      const visitDateNormalized = startOfDay(visitDate);
+      const selectedDateNormalized = startOfDay(selectedDate);
+      matchesDate = visitDateNormalized.getTime() === selectedDateNormalized.getTime();
     }
 
     return matchesStatus && matchesType && matchesDate;
