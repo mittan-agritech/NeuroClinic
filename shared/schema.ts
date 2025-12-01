@@ -135,6 +135,7 @@ export const visits = pgTable("visits", {
   nextVisitDate: date("next_visit_date"),
   followupInstructions: text("followup_instructions"),
   medications: jsonb("medications").$type<z.infer<typeof medicationSchema>[]>(),
+  cancellationReason: text("cancellation_reason"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -202,6 +203,7 @@ export const teleConsultRequests = pgTable("tele_consult_requests", {
   callInstructions: text("call_instructions"),
   linkedVisitId: varchar("linked_visit_id").references(() => visits.id),
   notesInternal: text("notes_internal"),
+  cancellationReason: text("cancellation_reason"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

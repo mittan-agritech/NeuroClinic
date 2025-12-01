@@ -248,6 +248,7 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
         meetingLink: z.string().optional().nullable(),
         consultChannel: z.string().optional().nullable(),
         notesInternal: z.string().optional().nullable(),
+        cancellationReason: z.string().optional().nullable(),
       });
 
       const parsed = updateSchema.safeParse(req.body);

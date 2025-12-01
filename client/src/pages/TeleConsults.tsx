@@ -324,6 +324,15 @@ function TeleConsultCard({
                   {request.callInstructions}
                 </div>
               )}
+
+              {request.cancellationReason && (
+                <div className="mt-2 text-sm">
+                  <span className="text-muted-foreground">Cancellation Reason: </span>
+                  <span className="font-medium text-destructive">
+                    {request.cancellationReason}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -409,15 +418,17 @@ function TeleConsultCard({
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() =>
-                          downloadICSFile(
-                            `Tele-Consultation - ${request.patient.fullName}`,
-                            new Date(request.confirmedDatetime),
-                            request.meetingLink,
-                            request.patient.fullName,
-                            request.consultChannel
-                          )
-                        }
+                        onClick={() => {
+                          if (request.confirmedDatetime) {
+                            downloadICSFile(
+                              `Tele-Consultation - ${request.patient.fullName}`,
+                              new Date(request.confirmedDatetime),
+                              request.meetingLink,
+                              request.patient.fullName,
+                              request.consultChannel
+                            );
+                          }
+                        }}
                         data-testid={`button-download-calendar-${request.id}`}
                       >
                         <Download className="w-4 h-4 mr-1" />
