@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams, useLocation } from "wouter";
@@ -95,6 +95,47 @@ export default function PatientForm() {
   const { toast } = useToast();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const isEditing = !!id;
+
+  const form = useForm<PatientFormValues>({
+    resolver: zodResolver(patientFormSchema),
+    defaultValues: {
+      fullName: "",
+      profileImageUrl: "",
+      gender: "",
+      dateOfBirth: "",
+      maritalStatus: "",
+      primaryPhone: "",
+      alternatePhone: "",
+      email: "",
+      addressLine1: "",
+      addressLine2: "",
+      city: "",
+      state: "",
+      pincode: "",
+      govtIdType: "",
+      govtIdNumber: "",
+      heightCm: "",
+      weightKg: "",
+      bloodGroup: "",
+      chronicConditions: "",
+      allergies: "",
+      pastSurgeries: "",
+      familyHistory: "",
+      preferredContactMode: "",
+      whatsappNumber: "",
+      timePreference: "",
+    },
+  });
+
+  // Watch the profileImageUrl for real-time preview updates
+  const profileImageUrl = useWatch({
+    control: form.control,
+    name: "profileImageUrl",
+  });
+  const fullName = useWatch({
+    control: form.control,
+    name: "fullName",
+  });
 
   const { data: patient, isLoading } = useQuery<Patient>({
     queryKey: ["/api/patients", id],
@@ -294,9 +335,9 @@ export default function PatientForm() {
                 <div className="flex items-center gap-4">
                   <div className="relative">
                     <Avatar className="w-20 h-20">
-                      <AvatarImage src={form.getValues("profileImageUrl") || ""} alt={form.getValues("fullName")} />
+                      <AvatarImage src={profileImageUrl || ""} alt={fullName} />
                       <AvatarFallback className="bg-gradient-to-br from-blue-500 to-purple-600 text-white text-lg font-semibold">
-                        {form.getValues("fullName").slice(0, 2).toUpperCase() || "PA"}
+                        {fullName.slice(0, 2).toUpperCase() || "PA"}
                       </AvatarFallback>
                     </Avatar>
                   </div>
