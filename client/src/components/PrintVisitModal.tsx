@@ -117,8 +117,8 @@ export function PrintVisitModal({ open, onOpenChange, visit }: PrintVisitModalPr
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
       const margin = 15;
-      const headerSpace = 20;
-      const footerSpace = 15;
+      const headerSpace = 60; // Space for doctor's letterhead
+      const footerSpace = 40; // Space for signature
       const contentHeight = pageHeight - margin - headerSpace - footerSpace;
 
       let yPosition = margin + headerSpace;
@@ -341,11 +341,11 @@ export function PrintVisitModal({ open, onOpenChange, visit }: PrintVisitModalPr
       }
 
       // Add footer with space for signature
-      const footerY = pageHeight - footerSpace + 8;
+      const footerY = pageHeight - footerSpace + 20;
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(9);
       pdf.setTextColor(150, 150, 150);
-      pdf.text("Doctor's Signature: _________________________", margin, footerY);
+      pdf.text("Doctor's Signature: _________________________", pageWidth / 2, footerY, { align: "center" });
 
       // Download PDF
       const filename = `visit_report_${visit.patient.fullName.replace(/\s+/g, "_")}_${new Date().toISOString().split("T")[0]}.pdf`;
