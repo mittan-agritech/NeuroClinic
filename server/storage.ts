@@ -339,17 +339,35 @@ export class DatabaseStorage implements IStorage {
       .from(teleConsultRequests)
       .where(eq(teleConsultRequests.id, id));
 
-    // If status is being changed to a cancellation status and there's a linked visit, update the visit too
+    // If status is being changed to a cancellation status, update any related visits
     if (
       request.status &&
-      (request.status === "Cancelled by Patient" || request.status === "Cancelled by Doctor") &&
-      existingRequest?.linkedVisitId
+      (request.status === "Cancelled by Patient" || request.status === "Cancelled by Doctor")
     ) {
-      // Update the linked visit's status to "Cancelled"
-      await db
-        .update(visits)
-        .set({ status: "Cancelled", cancellationReason: request.cancellationReason as string || "Tele-consultation cancelled", updatedAt: new Date() })
-        .where(eq(visits.id, existingRequest.linkedVisitId));
+      // First try to update by linkedVisitId if it exists
+      if (existingRequest?.linkedVisitId) {
+        await db
+          .update(visits)
+          .set({ status: "Cancelled", cancellationReason: request.cancellationReason as string || "Tele-consultation cancelled", updatedAt: new Date() })
+          .where(eq(visits.id, existingRequest.linkedVisitId));
+      } else if (existingRequest?.patientId && existingRequest?.confirmedDatetime) {
+        // If no linkedVisitId, find visits on the same date for this patient and cancel them
+        const visitDate = new Date(existingRequest.confirmedDatetime);
+        const dayStart = startOfDay(visitDate);
+        const dayEnd = endOfDay(visitDate);
+        
+        await db
+          .update(visits)
+          .set({ status: "Cancelled", cancellationReason: request.cancellationReason as string || "Tele-consultation cancelled", updatedAt: new Date() })
+          .where(
+            and(
+              eq(visits.patientId, existingRequest.patientId),
+              gte(visits.visitDate, dayStart),
+              lte(visits.visitDate, dayEnd),
+              ne(visits.status, "Cancelled")
+            )
+          );
+      }
     }
 
     const [updated] = await db
