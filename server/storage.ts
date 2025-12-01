@@ -635,9 +635,12 @@ export class DatabaseStorage implements IStorage {
       if (!newPatientsByDate[date]) newPatientsByDate[date] = new Set();
       earnings[date].count++;
 
-      if (payment?.paymentStatus === "Paid") {
-        totalEarnings += parseFloat(payment.amount) || 2000;
-        earnings[date].amount += parseFloat(payment.amount) || 2000;
+      if (payment?.paymentStatus === "Paid" && payment?.amount) {
+        const amount = parseFloat(payment.amount);
+        if (!isNaN(amount)) {
+          totalEarnings += amount;
+          earnings[date].amount += amount;
+        }
       }
 
       visitTypes[visit.visitType] = (visitTypes[visit.visitType] || 0) + 1;
