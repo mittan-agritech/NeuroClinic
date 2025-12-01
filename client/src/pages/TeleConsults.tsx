@@ -450,7 +450,7 @@ function TeleConsultCard({
             </div>
 
             <div className="text-xs text-muted-foreground">
-              Requested: {formatDateTimeIST(request.requestedDate)}
+              Requested: {formatDateTimeIST(request.requestedDate || new Date())}
             </div>
           </div>
         </div>
