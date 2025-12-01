@@ -33,6 +33,7 @@ export interface IStorage {
   getPatient(id: string): Promise<(Patient & { visits: (Visit & { payment?: Payment })[]; teleConsultRequests: TeleConsultRequest[] }) | undefined>;
   createPatient(patient: InsertPatient): Promise<Patient>;
   updatePatient(id: string, patient: Partial<InsertPatient>): Promise<Patient>;
+  deletePatient(id: string): Promise<void>;
   searchPatients(query: string): Promise<Patient[]>;
   
   // Visit operations
@@ -42,6 +43,7 @@ export interface IStorage {
   getTodayVisits(): Promise<(Visit & { patient: Patient; payment?: Payment })[]>;
   createVisit(visit: InsertVisit): Promise<Visit>;
   updateVisit(id: string, visit: Partial<InsertVisit>): Promise<Visit>;
+  deleteVisit(id: string): Promise<void>;
   
   // Payment operations
   getPaymentByVisit(visitId: string): Promise<Payment | undefined>;
@@ -202,6 +204,10 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
+  async deletePatient(id: string): Promise<void> {
+    await db.delete(patients).where(eq(patients.id, id));
+  }
+
   async searchPatients(query: string): Promise<Patient[]> {
     return await db
       .select()
@@ -316,6 +322,10 @@ export class DatabaseStorage implements IStorage {
       .where(eq(visits.id, id))
       .returning();
     return updated;
+  }
+
+  async deleteVisit(id: string): Promise<void> {
+    await db.delete(visits).where(eq(visits.id, id));
   }
 
   // Payment operations
