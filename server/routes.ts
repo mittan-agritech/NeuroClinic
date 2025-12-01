@@ -105,6 +105,19 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
     }
   });
 
+  // Analytics (Doctor only)
+  app.get("/api/analytics", isAuthenticated, isDoctorOnly, async (req: any, res) => {
+    try {
+      const startDate = new Date(req.query.startDate as string);
+      const endDate = new Date(req.query.endDate as string);
+      const analytics = await storage.getAnalytics(startDate, endDate);
+      res.json(analytics);
+    } catch (error) {
+      console.error("Error fetching analytics:", error);
+      res.status(500).json({ message: "Failed to fetch analytics" });
+    }
+  });
+
   // Patient routes
   app.get("/api/patients", isAuthenticated, async (req, res) => {
     try {

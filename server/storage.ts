@@ -74,6 +74,9 @@ export interface IStorage {
   
   // Diagnosis tags
   getDiagnosisTags(): Promise<string[]>;
+
+  // Analytics operations
+  getAnalytics(startDate: Date, endDate: Date): Promise<any>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -545,6 +548,80 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Diagnosis tags
+  async getAnalytics(startDate: Date, endDate: Date): Promise<any> {
+    const allVisits = await db
+      .select()
+      .from(visits)
+      .where(and(gte(visits.visitDate, startDate), lte(visits.visitDate, endDate)));
+
+    const visitsWithPatients = await Promise.all(
+      allVisits.map(async (visit) => {
+        const [patient] = await db.select().from(patients).where(eq(patients.id, visit.patientId));
+        const [payment] = await db.select().from(payments).where(eq(payments.visitId, visit.id));
+        return { visit, patient, payment };
+      })
+    );
+
+    const earnings: { [key: string]: { amount: number; count: number } } = {};
+    const ailments: { [key: string]: number } = {};
+    const medications: { [key: string]: number } = {};
+    const visitTypes: { [key: string]: number } = {};
+    let totalEarnings = 0;
+    let newPatients = 0;
+
+    visitsWithPatients.forEach(({ visit, patient, payment }) => {
+      const date = new Date(visit.visitDate).toLocaleDateString();
+      if (!earnings[date]) earnings[date] = { amount: 0, count: 0 };
+      earnings[date].count++;
+
+      if (payment?.paymentStatus === "Paid") {
+        totalEarnings += payment.paymentAmount || 2000;
+        earnings[date].amount += payment.paymentAmount || 2000;
+      }
+
+      visitTypes[visit.visitType] = (visitTypes[visit.visitType] || 0) + 1;
+
+      if (visit.diagnosisTags) {
+        visit.diagnosisTags.forEach((tag: string) => {
+          ailments[tag] = (ailments[tag] || 0) + 1;
+        });
+      }
+
+      if (visit.medications) {
+        visit.medications.forEach((med: any) => {
+          medications[med.name] = (medications[med.name] || 0) + 1;
+        });
+      }
+    });
+
+    const allPatients = await db.select().from(patients);
+    newPatients = allPatients.filter((p) => p.createdAt >= startDate && p.createdAt <= endDate).length;
+
+    return {
+      earnings: Object.entries(earnings).map(([date, data]) => ({
+        date,
+        amount: data.amount,
+        count: data.count,
+      })),
+      patients: Object.entries(earnings).map(([date, data]) => ({
+        date,
+        totalVisits: data.count,
+        newPatients: 0,
+      })),
+      ailments: Object.entries(ailments).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
+      medications: Object.entries(medications).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
+      visitTypes: Object.entries(visitTypes).map(([type, count]) => ({ type, count })),
+      summary: {
+        totalEarnings,
+        totalVisits: allVisits.length,
+        newPatients,
+        uniqueAilments: Object.keys(ailments).length,
+        averageEarningsPerVisit: allVisits.length > 0 ? Math.round(totalEarnings / allVisits.length) : 0,
+        visitCompletionRate: allVisits.filter((v) => v.status === "Completed").length / Math.max(allVisits.length, 1),
+      },
+    };
+  }
+
   async getDiagnosisTags(): Promise<string[]> {
     const allVisits = await db.select({ diagnosisTags: visits.diagnosisTags }).from(visits);
     const tags = new Set<string>();

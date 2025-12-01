@@ -34,6 +34,7 @@ import {
   LogOut,
   Settings,
   ChevronDown,
+  BarChart3,
 } from "lucide-react";
 import { getInitials } from "@/lib/utils";
 import { Badge } from "./ui/badge";
@@ -58,6 +59,12 @@ const navItems = [
     title: "Tele-Consults",
     path: "/tele-consults",
     icon: Video,
+  },
+  {
+    title: "Analytics",
+    path: "/analytics",
+    icon: BarChart3,
+    doctorOnly: true,
   },
 ];
 
