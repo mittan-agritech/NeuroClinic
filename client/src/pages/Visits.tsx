@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { format, startOfDay, endOfDay, parseISO, isWithinInterval } from "date-fns";
+import { format, startOfDay, endOfDay, parseISO, isWithinInterval, formatISO } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -95,10 +95,10 @@ export default function Visits() {
     
     let matchesDate = true;
     if (selectedDate) {
-      const visitDate = parseISO(visit.visitDate as unknown as string);
-      const visitDateNormalized = startOfDay(visitDate);
-      const selectedDateNormalized = startOfDay(selectedDate);
-      matchesDate = visitDateNormalized.getTime() === selectedDateNormalized.getTime();
+      // Extract date portion (YYYY-MM-DD) from visit date ISO string and compare
+      const visitDateStr = (visit.visitDate as unknown as string).split("T")[0];
+      const selectedDateStr = formatISO(selectedDate, { representation: "date" });
+      matchesDate = visitDateStr === selectedDateStr;
     }
 
     return matchesStatus && matchesType && matchesDate;
