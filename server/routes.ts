@@ -5,10 +5,71 @@ import { setupAuth, isAuthenticated, isDoctorOnly } from "./replitAuth";
 import { insertPatientSchema, insertVisitSchema, insertPaymentSchema, insertTeleConsultRequestSchema, type InsertPayment } from "@shared/schema";
 import { differenceInHours } from "date-fns";
 import { z } from "zod";
+import passport from "passport";
+import { hashPassword } from "./auth";
 
 export async function registerRoutes(server: Server, app: Express): Promise<void> {
   // Auth middleware
   await setupAuth(app);
+
+  // Local auth signup route
+  app.post("/api/auth/signup", async (req: any, res) => {
+    try {
+      const { email, password, role } = req.body;
+
+      if (!email || !password || !role) {
+        return res.status(400).json({ message: "Email, password, and role are required" });
+      }
+
+      if (!["doctor", "receptionist"].includes(role)) {
+        return res.status(400).json({ message: "Invalid role" });
+      }
+
+      // Check if user already exists
+      const existingUser = await storage.getUserByEmail(email);
+      if (existingUser) {
+        return res.status(409).json({ message: "Email already registered" });
+      }
+
+      const passwordHash = await hashPassword(password);
+      const user = await storage.createLocalUser({
+        email,
+        passwordHash,
+        role,
+        firstName: email.split("@")[0],
+        authMethod: "local",
+      });
+
+      // Log user in
+      req.login(
+        {
+          claims: { sub: user.id },
+          role: user.role,
+          email: user.email,
+        },
+        (err) => {
+          if (err) return res.status(500).json({ message: "Login failed" });
+          res.status(201).json({ message: "User created successfully", user });
+        }
+      );
+    } catch (error) {
+      console.error("Signup error:", error);
+      res.status(500).json({ message: "Failed to create account" });
+    }
+  });
+
+  // Local auth login route
+  app.post("/api/auth/login", (req, res, next) => {
+    passport.authenticate("local", (err: any, user: any, info: any) => {
+      if (err) return res.status(500).json({ message: "Login error" });
+      if (!user) return res.status(401).json({ message: info?.message || "Invalid credentials" });
+
+      req.login(user, (err) => {
+        if (err) return res.status(500).json({ message: "Login failed" });
+        res.json({ message: "Logged in successfully", user });
+      });
+    })(req, res, next);
+  });
 
   // Auth routes
   app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {

@@ -7,6 +7,7 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { useAuth } from "@/hooks/useAuth";
 import { AppLayout } from "@/components/AppLayout";
 import NotFound from "@/pages/not-found";
+import Auth from "@/pages/Auth";
 import Landing from "@/pages/Landing";
 import Dashboard from "@/pages/Dashboard";
 import PatientDirectory from "@/pages/PatientDirectory";
@@ -62,6 +63,7 @@ function Router() {
   if (!isAuthenticated) {
     return (
       <Switch>
+        <Route path="/auth" component={Auth} />
         <Route path="/teleconsult" component={PublicTeleConsultForm} />
         <Route path="/" component={Landing} />
         <Route component={Landing} />

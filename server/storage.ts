@@ -22,7 +22,9 @@ import { startOfDay, endOfDay, addDays } from "date-fns";
 export interface IStorage {
   // User operations (mandatory for Replit Auth)
   getUser(id: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
+  createLocalUser(user: Partial<User> & { email: string; passwordHash: string; role: string; authMethod: string }): Promise<User>;
   
   // Patient operations
   getPatients(): Promise<(Patient & { lastVisit?: Visit })[]>;
@@ -91,6 +93,27 @@ export class DatabaseStorage implements IStorage {
           ...userData,
           updatedAt: new Date(),
         },
+      })
+      .returning();
+    return user;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user;
+  }
+
+  async createLocalUser(userData: Partial<User> & { email: string; passwordHash: string; role: string; authMethod: string }): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values({
+        email: userData.email,
+        passwordHash: userData.passwordHash,
+        role: userData.role,
+        authMethod: userData.authMethod,
+        firstName: userData.firstName,
+        lastName: userData.lastName,
+        profileImageUrl: userData.profileImageUrl,
       })
       .returning();
     return user;

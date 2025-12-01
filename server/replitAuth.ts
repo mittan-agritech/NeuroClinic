@@ -1,5 +1,6 @@
 import * as client from "openid-client";
 import { Strategy, type VerifyFunction } from "openid-client/passport";
+import { Strategy as LocalStrategy } from "passport-local";
 
 import passport from "passport";
 import session from "express-session";
@@ -7,6 +8,7 @@ import type { Express, RequestHandler } from "express";
 import memoize from "memoizee";
 import connectPg from "connect-pg-simple";
 import { storage } from "./storage";
+import { comparePassword } from "./auth";
 
 const getOidcConfig = memoize(
   async () => {
@@ -67,6 +69,35 @@ export async function setupAuth(app: Express) {
   app.use(getSession());
   app.use(passport.initialize());
   app.use(passport.session());
+
+  // Local strategy for email/password login
+  passport.use(
+    new LocalStrategy(
+      {
+        usernameField: "email",
+        passwordField: "password",
+      },
+      async (email, password, done) => {
+        try {
+          const user = await storage.getUserByEmail(email);
+          if (!user || !user.passwordHash) {
+            return done(null, false, { message: "Invalid credentials" });
+          }
+          const isValidPassword = await comparePassword(password, user.passwordHash);
+          if (!isValidPassword) {
+            return done(null, false, { message: "Invalid credentials" });
+          }
+          return done(null, {
+            claims: { sub: user.id },
+            role: user.role,
+            email: user.email,
+          });
+        } catch (error) {
+          return done(error);
+        }
+      }
+    )
+  );
 
   const config = await getOidcConfig();
 
