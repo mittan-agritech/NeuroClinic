@@ -46,6 +46,7 @@ import {
   calculateAge,
   getInitials,
 } from "@/lib/utils";
+import { formatDateTimeIST } from "@/lib/timezone";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { TeleConsultRequest, Patient } from "@shared/schema";
@@ -299,7 +300,7 @@ function TeleConsultCard({
                 <div className="mt-2 text-sm">
                   <span className="text-muted-foreground">Confirmed: </span>
                   <span className="font-medium">
-                    {formatDateTime(request.confirmedDatetime)}
+                    {formatDateTimeIST(request.confirmedDatetime)}
                   </span>
                 </div>
               )}
@@ -449,7 +450,7 @@ function TeleConsultCard({
             </div>
 
             <div className="text-xs text-muted-foreground">
-              Requested: {formatDateTime(request.requestedDate)}
+              Requested: {formatDateTimeIST(request.requestedDate)}
             </div>
           </div>
         </div>

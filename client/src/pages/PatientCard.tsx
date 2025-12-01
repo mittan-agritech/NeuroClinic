@@ -38,6 +38,7 @@ import {
   formatCurrency,
   getPaymentStatusColor,
 } from "@/lib/utils";
+import { formatDateTimeIST } from "@/lib/timezone";
 import type { Patient, Visit, Payment, TeleConsultRequest, Medication } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -189,7 +190,7 @@ function VisitTimeline({ visits }: { visits: (Visit & { payment?: Payment })[] }
                     className="text-sm text-muted-foreground mt-1"
                     data-testid={`text-visit-date-${visit.id}`}
                   >
-                    {formatDateTime(visit.visitDate)}
+                    {formatDateTimeIST(visit.visitDate)}
                   </p>
                 </div>
                 {visit.payment && (

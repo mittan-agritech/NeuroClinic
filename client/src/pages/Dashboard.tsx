@@ -32,6 +32,7 @@ import {
   getPaymentStatusColor,
   formatCurrency,
 } from "@/lib/utils";
+import { formatTimeIST } from "@/lib/timezone";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Visit, Patient, Payment } from "@shared/schema";
@@ -149,7 +150,7 @@ function VisitCard({
             <div className="flex items-center gap-1.5 text-muted-foreground">
               <Clock className="w-4 h-4" />
               <span data-testid={`text-visit-time-${visit.id}`}>
-                {formatTime(visit.visitDate)}
+                {formatTimeIST(visit.visitDate)}
               </span>
             </div>
           </div>

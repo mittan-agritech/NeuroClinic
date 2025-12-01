@@ -27,6 +27,7 @@ import {
   calculateAge,
   getInitials,
 } from "@/lib/utils";
+import { formatDateTimeIST } from "@/lib/timezone";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import type { Visit, Patient, Payment, Medication } from "@shared/schema";
 
@@ -228,7 +229,7 @@ export default function VisitDetailsPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <p className="text-xs text-muted-foreground">Date & Time</p>
-                  <p className="text-sm font-medium">{formatDateTime(visit.visitDate)}</p>
+                  <p className="text-sm font-medium">{formatDateTimeIST(visit.visitDate)}</p>
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">Duration (minutes)</p>
