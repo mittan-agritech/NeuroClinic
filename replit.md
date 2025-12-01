@@ -10,6 +10,21 @@ The application emphasizes efficient workflows for busy medical practices, with 
 
 Preferred communication style: Simple, everyday language.
 
+## MVP Test Credentials
+
+### Test Users
+**Doctor Account (Full Admin Access):**
+- Email: `doctor@neuroclinic.local`
+- Role: Doctor
+- Permissions: Create/update patients, manage visits, approve tele-consults, update payments
+
+**Receptionist Account (Operational Access):**
+- Email: `receptionist@neuroclinic.local`
+- Role: Receptionist/Staff
+- Permissions: View/create visits, create tele-consult requests, view data (limited admin operations)
+
+See `TEST_CREDENTIALS.md` for detailed role permissions and demo scenarios.
+
 ## System Architecture
 
 ### Frontend Architecture
