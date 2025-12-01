@@ -25,6 +25,7 @@ import {
   ChevronDown,
   BarChart3,
   Pill,
+  Microscope,
 } from "lucide-react";
 import { getInitials } from "@/lib/utils";
 import { Badge } from "./ui/badge";
@@ -61,6 +62,12 @@ const navItems = [
     title: "Medications",
     path: "/medications",
     icon: Pill,
+    doctorOnly: true,
+  },
+  {
+    title: "Tests",
+    path: "/tests",
+    icon: Microscope,
     doctorOnly: true,
   },
 ];

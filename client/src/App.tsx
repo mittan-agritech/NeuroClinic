@@ -21,6 +21,7 @@ import PublicTeleConsultForm from "@/pages/PublicTeleConsultForm";
 import Settings from "@/pages/Settings";
 import Analytics from "@/pages/Analytics";
 import Medications from "@/pages/Medications";
+import Tests from "@/pages/Tests";
 import { Skeleton } from "@/components/ui/skeleton";
 
 function LoadingScreen() {
@@ -41,6 +42,7 @@ function AuthenticatedRoutes() {
         <Route path="/" component={Dashboard} />
         <Route path="/analytics" component={Analytics} />
         <Route path="/medications" component={Medications} />
+        <Route path="/tests" component={Tests} />
         <Route path="/settings" component={Settings} />
         <Route path="/patients" component={PatientDirectory} />
         <Route path="/patients/new" component={PatientForm} />

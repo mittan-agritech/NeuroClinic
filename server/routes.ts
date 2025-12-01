@@ -266,6 +266,47 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
     }
   });
 
+  // Test Library (Doctor only)
+  app.get("/api/tests", isAuthenticated, isDoctorOnly, async (req, res) => {
+    try {
+      const tests = await storage.getTestLibrary();
+      res.json(tests);
+    } catch (error) {
+      console.error("Error fetching tests:", error);
+      res.status(500).json({ message: "Failed to fetch tests" });
+    }
+  });
+
+  app.post("/api/tests", isAuthenticated, isDoctorOnly, async (req: any, res) => {
+    try {
+      const test = await storage.createTestLibraryItem({ ...req.body, createdByUserId: req.user.id });
+      res.json(test);
+    } catch (error) {
+      console.error("Error creating test:", error);
+      res.status(500).json({ message: "Failed to create test" });
+    }
+  });
+
+  app.patch("/api/tests/:id", isAuthenticated, isDoctorOnly, async (req: any, res) => {
+    try {
+      const test = await storage.updateTestLibraryItem(req.params.id, req.body);
+      res.json(test);
+    } catch (error) {
+      console.error("Error updating test:", error);
+      res.status(500).json({ message: "Failed to update test" });
+    }
+  });
+
+  app.delete("/api/tests/:id", isAuthenticated, isDoctorOnly, async (req: any, res) => {
+    try {
+      await storage.deleteTestLibraryItem(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting test:", error);
+      res.status(500).json({ message: "Failed to delete test" });
+    }
+  });
+
   // Patient routes
   app.get("/api/patients", isAuthenticated, async (req, res) => {
     try {

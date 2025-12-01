@@ -5,6 +5,7 @@ import {
   payments,
   teleConsultRequests,
   medicationLibrary,
+  testLibrary,
   type User,
   type UpsertUser,
   type Patient,
@@ -84,6 +85,12 @@ export interface IStorage {
   createMedicationLibraryItem(medication: any): Promise<any>;
   updateMedicationLibraryItem(id: string, medication: any): Promise<any>;
   deleteMedicationLibraryItem(id: string): Promise<void>;
+
+  // Test Library operations
+  getTestLibrary(): Promise<any[]>;
+  createTestLibraryItem(test: any): Promise<any>;
+  updateTestLibraryItem(id: string, test: any): Promise<any>;
+  deleteTestLibraryItem(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -675,6 +682,25 @@ export class DatabaseStorage implements IStorage {
       }
     });
     return Array.from(tags).sort();
+  }
+
+  // Test Library operations
+  async getTestLibrary(): Promise<any[]> {
+    return db.select().from(testLibrary).orderBy(testLibrary.testName);
+  }
+
+  async createTestLibraryItem(test: any): Promise<any> {
+    const [item] = await db.insert(testLibrary).values(test).returning();
+    return item;
+  }
+
+  async updateTestLibraryItem(id: string, test: any): Promise<any> {
+    const [item] = await db.update(testLibrary).set({ ...test, updatedAt: new Date() }).where(eq(testLibrary.id, id)).returning();
+    return item;
+  }
+
+  async deleteTestLibraryItem(id: string): Promise<void> {
+    await db.delete(testLibrary).where(eq(testLibrary.id, id));
   }
 }
 
