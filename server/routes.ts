@@ -421,12 +421,15 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
       // Create the visit
       const visit = await storage.createVisit(parsed.data);
 
-      // Create payment record
+      // Get consultation fee from settings or use default
       const isFollowup = parsed.data.isFollowupVisit === true;
+      const defaultFee = await storage.getSetting("consultation_fee") || "2000";
+
+      // Create payment record
       const paymentData = {
         visitId: visit.id,
         patientId: parsed.data.patientId,
-        amount: isFollowup ? "0" : "2000",
+        amount: isFollowup ? "0" : defaultFee,
         currency: "INR",
         paymentType: "Consultation" as const,
         paymentMode: isFollowup ? null : paymentMode || null,
@@ -655,6 +658,31 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
     } catch (error) {
       console.error("Seeding error:", error);
       res.status(500).json({ message: "Seeding failed", error: error instanceof Error ? error.message : "Unknown error" });
+    }
+  });
+
+  // Settings routes
+  app.get("/api/settings/:key", isAuthenticated, async (req, res) => {
+    try {
+      const value = await storage.getSetting(req.params.key);
+      res.json({ key: req.params.key, value: value || null });
+    } catch (error) {
+      console.error("Error fetching setting:", error);
+      res.status(500).json({ message: "Failed to fetch setting" });
+    }
+  });
+
+  app.patch("/api/settings/:key", isAuthenticated, isDoctorOnly, async (req, res) => {
+    try {
+      const { value, description } = req.body;
+      if (!value) {
+        return res.status(400).json({ message: "Value is required" });
+      }
+      await storage.updateSetting(req.params.key, value, description);
+      res.json({ key: req.params.key, value });
+    } catch (error) {
+      console.error("Error updating setting:", error);
+      res.status(500).json({ message: "Failed to update setting" });
     }
   });
 }

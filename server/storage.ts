@@ -6,6 +6,7 @@ import {
   teleConsultRequests,
   medicationLibrary,
   testLibrary,
+  settings,
   type User,
   type UpsertUser,
   type Patient,
@@ -93,6 +94,10 @@ export interface IStorage {
   createTestLibraryItem(test: any): Promise<any>;
   updateTestLibraryItem(id: string, test: any): Promise<any>;
   deleteTestLibraryItem(id: string): Promise<void>;
+
+  // Settings operations
+  getSetting(key: string): Promise<string | undefined>;
+  updateSetting(key: string, value: string, description?: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -741,6 +746,21 @@ export class DatabaseStorage implements IStorage {
 
   async deleteTestLibraryItem(id: string): Promise<void> {
     await db.delete(testLibrary).where(eq(testLibrary.id, id));
+  }
+
+  // Settings operations
+  async getSetting(key: string): Promise<string | undefined> {
+    const [setting] = await db.select().from(settings).where(eq(settings.key, key));
+    return setting?.value;
+  }
+
+  async updateSetting(key: string, value: string, description?: string): Promise<void> {
+    const existing = await db.select().from(settings).where(eq(settings.key, key));
+    if (existing.length > 0) {
+      await db.update(settings).set({ value, description, updatedAt: new Date() }).where(eq(settings.key, key));
+    } else {
+      await db.insert(settings).values({ key, value, description });
+    }
   }
 }
 

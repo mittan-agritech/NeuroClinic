@@ -37,7 +37,20 @@ export default function Settings() {
   const { toast } = useToast();
   const [firstName, setFirstName] = useState(user?.firstName || "");
   const [lastName, setLastName] = useState(user?.lastName || "");
+  const [consultationFee, setConsultationFee] = useState("2000");
   const [isSaving, setIsSaving] = useState(false);
+
+  const { isLoading } = useQuery({
+    queryKey: ["/api/settings/consultation_fee"],
+    queryFn: async () => {
+      const response = await fetch("/api/settings/consultation_fee");
+      if (!response.ok) return null;
+      const data = await response.json();
+      if (data.value) setConsultationFee(data.value);
+      return data;
+    },
+    enabled: !!user?.email && user.role === "doctor",
+  });
 
   if (!user) {
     return <SettingsSkeleton />;
@@ -60,6 +73,34 @@ export default function Settings() {
     } catch (error) {
       toast({ 
         title: "Failed to update profile", 
+        variant: "destructive" 
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleSaveFee = async () => {
+    if (!consultationFee || isNaN(Number(consultationFee))) {
+      toast({ title: "Please enter a valid fee amount", variant: "destructive" });
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const response = await fetch("/api/settings/consultation_fee", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ value: consultationFee }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to update fee");
+      }
+
+      toast({ title: "Consultation fee updated successfully" });
+    } catch (error) {
+      toast({ 
+        title: "Failed to update consultation fee", 
         variant: "destructive" 
       });
     } finally {
@@ -139,6 +180,42 @@ export default function Settings() {
           </Button>
         </CardContent>
       </Card>
+
+      {user.role === "doctor" && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Clinic Settings</CardTitle>
+            <CardDescription>Manage your clinic preferences</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="space-y-2">
+              <label htmlFor="consultationFee" className="text-sm font-medium">
+                Default Consultation Fee (₹)
+              </label>
+              <Input
+                id="consultationFee"
+                type="number"
+                value={consultationFee}
+                onChange={(e) => setConsultationFee(e.target.value)}
+                placeholder="2000"
+                data-testid="input-consultation-fee"
+                disabled={isLoading}
+              />
+              <p className="text-xs text-muted-foreground">
+                This fee will be applied to new consultation visits. Follow-up visits remain free within 48 hours.
+              </p>
+            </div>
+
+            <Button
+              onClick={handleSaveFee}
+              disabled={isSaving || isLoading}
+              data-testid="button-save-fee"
+            >
+              {isSaving ? "Saving..." : "Save Fee"}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
