@@ -56,6 +56,61 @@ interface TeleConsultWithPatient extends TeleConsultRequest {
   patient: Patient;
 }
 
+// Helper function to generate proper URL schemes for different consultation channels
+function getConsultationUrl(channel: string | null, link: string): string {
+  if (!link || !channel) return link;
+
+  const trimmedLink = link.trim();
+
+  // Phone Call - prepend tel: scheme
+  if (channel === "Phone Call") {
+    // If it's already a tel: link, return as is
+    if (trimmedLink.startsWith("tel:")) return trimmedLink;
+    // Otherwise prepend tel:
+    return `tel:${trimmedLink.replace(/\D/g, "")}`;
+  }
+
+  // WhatsApp Video - convert to WhatsApp contact link
+  if (channel === "WhatsApp Video") {
+    // If it's a phone number, convert to WhatsApp link
+    if (/^\d+$/.test(trimmedLink.replace(/\D/g, ""))) {
+      const phoneNumber = trimmedLink.replace(/\D/g, "");
+      return `https://wa.me/${phoneNumber}`;
+    }
+    // If it's already a WhatsApp link, return as is
+    if (trimmedLink.startsWith("https://wa.me") || trimmedLink.startsWith("whatsapp://")) {
+      return trimmedLink;
+    }
+    // Otherwise return as is (might be a link already)
+    return trimmedLink;
+  }
+
+  // Google Meet - ensure it's https
+  if (channel === "Google Meet") {
+    if (trimmedLink.startsWith("meet.google.com") || trimmedLink.startsWith("google.com")) {
+      return `https://${trimmedLink}`;
+    }
+    return trimmedLink;
+  }
+
+  // Zoom - convert to Zoom client link or keep as HTTPS link
+  if (channel === "Zoom") {
+    // If it's a Zoom meeting link, return as is
+    if (trimmedLink.startsWith("https://")) {
+      return trimmedLink;
+    }
+    // If it looks like a meeting ID, create zoom meeting link
+    if (/^\d{9,11}$/.test(trimmedLink.replace(/\D/g, ""))) {
+      const meetingId = trimmedLink.replace(/\D/g, "");
+      return `zoommtg://zoom.us/join?confno=${meetingId}`;
+    }
+    return trimmedLink;
+  }
+
+  // Other - return as is
+  return trimmedLink;
+}
+
 function TeleConsultSkeleton() {
   return (
     <div className="p-6 space-y-6">
@@ -154,10 +209,11 @@ function TeleConsultCard({
                 <div className="mt-2 flex items-center gap-2 text-sm">
                   <LinkIcon className="w-3.5 h-3.5 text-primary" />
                   <a
-                    href={request.meetingLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    href={getConsultationUrl(request.consultChannel, request.meetingLink)}
+                    target={request.consultChannel === "Phone Call" ? undefined : "_blank"}
+                    rel={request.consultChannel === "Phone Call" ? undefined : "noopener noreferrer"}
                     className="text-primary hover:underline truncate max-w-xs"
+                    data-testid={`link-meeting-${request.id}`}
                   >
                     {request.meetingLink}
                   </a>
