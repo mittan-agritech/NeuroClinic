@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link, useParams, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import {
   Calendar,
   CalendarPlus,
   Edit,
+  Trash2,
   Video,
   Stethoscope,
   Pill,
@@ -43,6 +44,7 @@ import type { Patient, Visit, Payment, TeleConsultRequest, Medication } from "@s
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 interface PatientWithDetails extends Patient {
   visits: (Visit & { payment?: Payment })[];
