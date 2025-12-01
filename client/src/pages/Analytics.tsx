@@ -43,8 +43,8 @@ export default function Analytics() {
     setDateRange(range as "week" | "month" | "custom");
     
     if (range === "week") {
-      setStartDate(startOfWeek(now));
-      setEndDate(endOfWeek(now));
+      setStartDate(startOfWeek(now, { weekStartsOn: 1 }));
+      setEndDate(endOfWeek(now, { weekStartsOn: 1 }));
     } else if (range === "month") {
       setStartDate(startOfMonth(now));
       setEndDate(endOfMonth(now));
