@@ -205,7 +205,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deletePatient(id: string): Promise<void> {
-    // Get all visits for this patient to delete their payments first
+    // Get all visits for this patient
     const patientVisits = await db
       .select()
       .from(visits)
@@ -216,10 +216,10 @@ export class DatabaseStorage implements IStorage {
       await db.delete(payments).where(eq(payments.visitId, visit.id));
     }
 
-    // Delete all visits
+    // Delete all visits (also handles visits that might be linked to other visits)
     await db.delete(visits).where(eq(visits.patientId, id));
 
-    // Delete all tele-consult requests
+    // Delete all tele-consult requests for this patient
     await db
       .delete(teleConsultRequests)
       .where(eq(teleConsultRequests.patientId, id));
@@ -348,7 +348,13 @@ export class DatabaseStorage implements IStorage {
     // Delete associated payment first
     await db.delete(payments).where(eq(payments.visitId, id));
     
-    // Then delete the visit
+    // Delete any tele-consult requests linked to this visit
+    await db.delete(teleConsultRequests).where(eq(teleConsultRequests.linkedVisitId, id));
+    
+    // Delete any visits that are linked to this visit (follow-up visits)
+    await db.delete(visits).where(eq(visits.linkedVisitId, id));
+    
+    // Finally delete the visit itself
     await db.delete(visits).where(eq(visits.id, id));
   }
 
