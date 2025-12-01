@@ -361,6 +361,16 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
     }
   });
 
+  app.delete("/api/patients/:id", isAuthenticated, isDoctorOnly, async (req, res) => {
+    try {
+      await storage.deletePatient(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting patient:", error);
+      res.status(500).json({ message: "Failed to delete patient" });
+    }
+  });
+
   app.get("/api/patients/search", isAuthenticated, async (req, res) => {
     try {
       const query = req.query.q as string;
@@ -440,6 +450,16 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
     } catch (error) {
       console.error("Error updating visit:", error);
       res.status(500).json({ message: "Failed to update visit" });
+    }
+  });
+
+  app.delete("/api/visits/:id", isAuthenticated, isDoctorOnly, async (req, res) => {
+    try {
+      await storage.deleteVisit(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting visit:", error);
+      res.status(500).json({ message: "Failed to delete visit" });
     }
   });
 
