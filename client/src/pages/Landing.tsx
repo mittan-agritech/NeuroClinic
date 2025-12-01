@@ -46,22 +46,26 @@ export default function Landing() {
   ];
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b">
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-blue-50 to-purple-50 dark:from-slate-900 dark:via-blue-950 dark:to-purple-950">
+      {/* Decorative background elements */}
+      <div className="absolute top-0 left-0 w-96 h-96 bg-blue-400 dark:bg-blue-600 opacity-10 blur-3xl rounded-full -translate-x-1/3 -translate-y-1/3"></div>
+      <div className="absolute bottom-1/2 right-0 w-96 h-96 bg-purple-400 dark:bg-purple-600 opacity-10 blur-3xl rounded-full translate-x-1/3 translate-y-1/3"></div>
+      
+      <header className="sticky top-0 z-50 bg-white/80 dark:bg-slate-900/80 backdrop-blur supports-[backdrop-filter]:bg-white/60 dark:supports-[backdrop-filter]:bg-slate-900/60 border-b border-slate-200 dark:border-slate-700">
         <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-primary flex items-center justify-center">
-              <Brain className="w-6 h-6 text-primary-foreground" />
+            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-lg">
+              <Brain className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="font-bold text-lg leading-tight">NeuroClinic</h1>
+              <h1 className="font-bold text-lg leading-tight bg-gradient-to-r from-blue-600 to-purple-600 dark:from-blue-400 dark:to-purple-400 bg-clip-text text-transparent">NeuroClinic</h1>
               <p className="text-xs text-muted-foreground">Dr. Tarun Kumar Pandey</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <ThemeToggle />
-            <Button asChild data-testid="button-login">
-              <a href="/api/login">Log In</a>
+            <Button asChild data-testid="button-login" className="bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-semibold">
+              <a href="/auth">Sign In</a>
             </Button>
           </div>
         </div>
