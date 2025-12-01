@@ -497,6 +497,7 @@ export default function TeleConsults() {
         meetingLink?: string | null;
         consultChannel?: string | null;
         notesInternal?: string | null;
+        cancellationReason?: string | null;
       };
     }) => {
       await apiRequest("PATCH", `/api/tele-consult-requests/${id}`, data);
@@ -569,7 +570,7 @@ export default function TeleConsults() {
       id: cancelDialog,
       data: {
         status: "Cancelled by Doctor",
-        notesInternal: cancelReason || null,
+        cancellationReason: cancelReason || null,
       },
     });
     toast({ title: "Consultation cancelled" });
