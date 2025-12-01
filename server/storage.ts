@@ -333,6 +333,25 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateTeleConsultRequest(id: string, request: Partial<InsertTeleConsultRequest>): Promise<TeleConsultRequest> {
+    // First, get the existing tele-consult to check if it has a linked visit
+    const [existingRequest] = await db
+      .select()
+      .from(teleConsultRequests)
+      .where(eq(teleConsultRequests.id, id));
+
+    // If status is being changed to a cancellation status and there's a linked visit, update the visit too
+    if (
+      request.status &&
+      (request.status === "Cancelled by Patient" || request.status === "Cancelled by Doctor") &&
+      existingRequest?.linkedVisitId
+    ) {
+      // Update the linked visit's status to "Cancelled"
+      await db
+        .update(visits)
+        .set({ status: "Cancelled", cancellationReason: request.cancellationReason as string || "Tele-consultation cancelled", updatedAt: new Date() })
+        .where(eq(visits.id, existingRequest.linkedVisitId));
+    }
+
     const [updated] = await db
       .update(teleConsultRequests)
       .set({ ...request, updatedAt: new Date() })
