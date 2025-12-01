@@ -1,13 +1,24 @@
 # NeuroClinic - MVP Test Credentials
 
-This document provides test credentials to showcase the NeuroClinic MVP with different user roles and their permissions.
+This document provides instructions to test the NeuroClinic MVP with different user roles and their permissions.
 
-## Test User Accounts
+## How to Login
+
+The app uses **Replit Auth** (OpenID Connect) for secure authentication. You DON'T need the test email/password combinations below - instead:
+
+1. Click "Login" button
+2. Choose any login method:
+   - **Continue with Google** (fastest)
+   - **Continue with Apple**
+   - **Continue with email** (choose any email, confirm it)
+   - **Other log in methods** (GitHub, etc.)
+3. Complete the authentication flow
+4. You'll automatically be assigned the **Doctor role** on first login
+
+## Test User Roles
 
 ### 1. Doctor Account (Full Admin Access)
-**Email:** `doctor@neuroclinic.local`  
-**Role:** Doctor  
-**Access Level:** Full administrative access
+**Access Level:** Full administrative access (automatically assigned on first login)
 
 **Doctor Permissions:**
 - ✅ View all patients and patient records
@@ -30,9 +41,10 @@ This document provides test credentials to showcase the NeuroClinic MVP with dif
 ---
 
 ### 2. Receptionist/Staff Account (Operational Access)
-**Email:** `receptionist@neuroclinic.local`  
-**Role:** Receptionist/Staff  
 **Access Level:** Operational functions (limited admin access)
+
+**To test Receptionist role:**
+Open the app in a **new incognito window** and login with a different email or Replit account to see permission restrictions.
 
 **Receptionist Permissions:**
 - ✅ View all patients and patient records
@@ -59,19 +71,22 @@ This document provides test credentials to showcase the NeuroClinic MVP with dif
 ## How to Test Each Role
 
 ### Testing Doctor Account:
-1. Log in with the doctor account
+1. Open the app normally and login (you get Doctor role automatically)
 2. Try creating a new patient - should succeed
 3. Try updating a patient's medical information - should succeed
 4. Try approving a tele-consultation request - should succeed
 5. Try updating a payment status - should succeed
 
 ### Testing Receptionist Account:
-1. Log in with the receptionist account
-2. Try creating a new patient - should show "Forbidden: Doctor access required" error
-3. Try viewing existing patients - should succeed
-4. Try creating a visit for an existing patient - should succeed
-5. Try approving a tele-consultation - should show "Forbidden: Doctor access required" error
-6. Try updating a payment status - should show "Forbidden: Doctor access required" error
+To switch roles for testing, after logging in as doctor:
+1. Open your browser's developer console (F12 or Cmd+Option+I)
+2. Go to "Application" → "Cookies" → find the Replit domain
+3. Or open an **incognito window** and login with a different email/Replit account
+4. You'll be restricted from:
+   - Creating new patients (Doctor only)
+   - Updating patient info (Doctor only)
+   - Approving tele-consultations (Doctor only)
+   - Updating payment status (Doctor only)
 
 ---
 
