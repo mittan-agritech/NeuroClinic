@@ -205,6 +205,26 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deletePatient(id: string): Promise<void> {
+    // Get all visits for this patient to delete their payments first
+    const patientVisits = await db
+      .select()
+      .from(visits)
+      .where(eq(visits.patientId, id));
+
+    // Delete all payments for those visits
+    for (const visit of patientVisits) {
+      await db.delete(payments).where(eq(payments.visitId, visit.id));
+    }
+
+    // Delete all visits
+    await db.delete(visits).where(eq(visits.patientId, id));
+
+    // Delete all tele-consult requests
+    await db
+      .delete(teleConsultRequests)
+      .where(eq(teleConsultRequests.patientId, id));
+
+    // Finally delete the patient
     await db.delete(patients).where(eq(patients.id, id));
   }
 
