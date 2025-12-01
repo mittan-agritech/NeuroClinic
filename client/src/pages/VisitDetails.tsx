@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useParams, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { PrintVisitModal } from "@/components/PrintVisitModal";
 import {
   ArrowLeft,
   Phone,
@@ -17,6 +19,7 @@ import {
   FileText,
   AlertCircle,
   Activity,
+  Download,
 } from "lucide-react";
 import {
   formatDateTime,
@@ -108,6 +111,7 @@ function InfoSection({
 export default function VisitDetailsPage() {
   const { id } = useParams();
   const [, navigate] = useLocation();
+  const [showPrintModal, setShowPrintModal] = useState(false);
 
   const { data: visit, isLoading } = useQuery<VisitDetails>({
     queryKey: ["/api/visits", id],
@@ -140,15 +144,34 @@ export default function VisitDetailsPage() {
 
   return (
     <div className="p-6">
-      <Button
-        onClick={() => navigate("/visits")}
-        variant="ghost"
-        size="sm"
-        data-testid="button-back"
-      >
-        <ArrowLeft className="w-4 h-4 mr-2" />
-        Back to Visits
-      </Button>
+      <div className="flex items-center justify-between mb-6">
+        <Button
+          onClick={() => navigate("/visits")}
+          variant="ghost"
+          size="sm"
+          data-testid="button-back"
+        >
+          <ArrowLeft className="w-4 h-4 mr-2" />
+          Back to Visits
+        </Button>
+        <Button
+          onClick={() => setShowPrintModal(true)}
+          variant="default"
+          size="sm"
+          data-testid="button-print-visit"
+        >
+          <Download className="w-4 h-4 mr-2" />
+          Export as PDF
+        </Button>
+      </div>
+
+      {visit && (
+        <PrintVisitModal
+          open={showPrintModal}
+          onOpenChange={setShowPrintModal}
+          visit={visit}
+        />
+      )}
 
       <div className="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Patient Card */}
