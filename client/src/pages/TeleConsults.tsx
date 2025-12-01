@@ -114,12 +114,11 @@ function downloadICSFile(
 
   const startStr = formatICSDateTime(startDateTime);
   const endStr = formatICSDateTime(endDateTime);
-  const alarmStr = formatICSDateTime(alarmDateTime);
 
   // Build ICS content
   let description = `Patient: ${patientName}`;
-  if (consultChannel) description += `\\nChannel: ${consultChannel}`;
-  if (meetingLink) description += `\\nMeeting Link: ${meetingLink}`;
+  if (consultChannel) description += `\nChannel: ${consultChannel}`;
+  if (meetingLink) description += `\nMeeting Link: ${meetingLink}`;
 
   const icsContent = `BEGIN:VCALENDAR
 VERSION:2.0
@@ -144,16 +143,25 @@ END:VALARM
 END:VEVENT
 END:VCALENDAR`;
 
-  // Create blob and download
-  const blob = new Blob([icsContent], { type: "text/calendar" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `tele-consultation-${Date.now()}.ics`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  // For mobile devices, open calendar app directly with data URL
+  const isMobile = /iPhone|iPad|Android/i.test(navigator.userAgent);
+  
+  if (isMobile) {
+    // Create data URL and open directly (mobile will prompt to open with calendar app)
+    const dataUrl = `data:text/calendar;charset=utf-8,${encodeURIComponent(icsContent)}`;
+    window.location.href = dataUrl;
+  } else {
+    // For desktop, use blob download
+    const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `tele-consultation-${Date.now()}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
 }
 
 // Helper function to generate proper URL schemes for different consultation channels
