@@ -37,6 +37,7 @@ import {
   User,
   Loader2,
   Plus,
+  Download,
 } from "lucide-react";
 import {
   formatDate,
@@ -54,6 +55,104 @@ import { isUnauthorizedError } from "@/lib/authUtils";
 
 interface TeleConsultWithPatient extends TeleConsultRequest {
   patient: Patient;
+}
+
+// Helper function to generate Google Calendar add event URL
+function generateGoogleCalendarUrl(
+  title: string,
+  startDateTime: Date,
+  meetingLink: string | null,
+  patientName: string,
+  consultChannel: string | null
+): string {
+  // Calculate end time (1 hour after start)
+  const endDateTime = new Date(startDateTime.getTime() + 60 * 60 * 1000);
+
+  // Format dates for Google Calendar (YYYYMMDDTHHmmssZ format)
+  const formatGoogleDateTime = (date: Date) => {
+    return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  };
+
+  const startStr = formatGoogleDateTime(startDateTime);
+  const endStr = formatGoogleDateTime(endDateTime);
+
+  // Build description with meeting details
+  let description = `Patient: ${patientName}\n`;
+  if (consultChannel) description += `Channel: ${consultChannel}\n`;
+  if (meetingLink) description += `Meeting Link: ${meetingLink}\n`;
+  description += "Reminder: 30 minutes before";
+
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: title,
+    dates: `${startStr}/${endStr}`,
+    details: description,
+    location: consultChannel === "Phone Call" ? "Phone Call" : meetingLink || "",
+  });
+
+  return `https://www.google.com/calendar/render?${params.toString()}`;
+}
+
+// Helper function to generate and download ICS file for Apple Calendar
+function downloadICSFile(
+  title: string,
+  startDateTime: Date,
+  meetingLink: string | null,
+  patientName: string,
+  consultChannel: string | null
+) {
+  // Calculate end time (1 hour after start)
+  const endDateTime = new Date(startDateTime.getTime() + 60 * 60 * 1000);
+  // Calculate alarm time (30 minutes before)
+  const alarmDateTime = new Date(startDateTime.getTime() - 30 * 60 * 1000);
+
+  // Format dates for ICS (YYYYMMDDTHHmmssZ format)
+  const formatICSDateTime = (date: Date) => {
+    return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  };
+
+  const startStr = formatICSDateTime(startDateTime);
+  const endStr = formatICSDateTime(endDateTime);
+  const alarmStr = formatICSDateTime(alarmDateTime);
+
+  // Build ICS content
+  let description = `Patient: ${patientName}`;
+  if (consultChannel) description += `\\nChannel: ${consultChannel}`;
+  if (meetingLink) description += `\\nMeeting Link: ${meetingLink}`;
+
+  const icsContent = `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//NeuroClinic//Tele-Consultation//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:NeuroClinic
+X-WR-TIMEZONE:UTC
+BEGIN:VEVENT
+UID:${Date.now()}@neuroclinic
+DTSTAMP:${formatICSDateTime(new Date())}
+DTSTART:${startStr}
+DTEND:${endStr}
+SUMMARY:${title}
+DESCRIPTION:${description}
+LOCATION:${consultChannel === "Phone Call" ? "Phone Call" : meetingLink || ""}
+BEGIN:VALARM
+TRIGGER:-PT30M
+ACTION:DISPLAY
+DESCRIPTION:Tele-Consultation Reminder
+END:VALARM
+END:VEVENT
+END:VCALENDAR`;
+
+  // Create blob and download
+  const blob = new Blob([icsContent], { type: "text/calendar" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `tele-consultation-${Date.now()}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }
 
 // Helper function to generate proper URL schemes for different consultation channels
@@ -285,6 +384,47 @@ function TeleConsultCard({
                     <CalendarClock className="w-4 h-4 mr-1" />
                     Reschedule
                   </Button>
+                  {request.confirmedDatetime && (
+                    <>
+                      <a
+                        href={generateGoogleCalendarUrl(
+                          `Tele-Consultation - ${request.patient.fullName}`,
+                          new Date(request.confirmedDatetime),
+                          request.meetingLink,
+                          request.patient.fullName,
+                          request.consultChannel
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          data-testid={`button-add-google-calendar-${request.id}`}
+                        >
+                          <Calendar className="w-4 h-4 mr-1" />
+                          Google Calendar
+                        </Button>
+                      </a>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          downloadICSFile(
+                            `Tele-Consultation - ${request.patient.fullName}`,
+                            new Date(request.confirmedDatetime),
+                            request.meetingLink,
+                            request.patient.fullName,
+                            request.consultChannel
+                          )
+                        }
+                        data-testid={`button-download-calendar-${request.id}`}
+                      >
+                        <Download className="w-4 h-4 mr-1" />
+                        iOS/Android
+                      </Button>
+                    </>
+                  )}
                   <Button
                     size="sm"
                     variant="outline"
