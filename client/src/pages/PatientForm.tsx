@@ -153,37 +153,6 @@ export default function PatientForm() {
     }
   };
 
-  const form = useForm<PatientFormValues>({
-    resolver: zodResolver(patientFormSchema),
-    defaultValues: {
-      fullName: "",
-      profileImageUrl: "",
-      gender: "",
-      dateOfBirth: "",
-      maritalStatus: "",
-      primaryPhone: "",
-      alternatePhone: "",
-      email: "",
-      addressLine1: "",
-      addressLine2: "",
-      city: "",
-      state: "",
-      pincode: "",
-      govtIdType: "",
-      govtIdNumber: "",
-      heightCm: "",
-      weightKg: "",
-      bloodGroup: "",
-      chronicConditions: "",
-      allergies: "",
-      pastSurgeries: "",
-      familyHistory: "",
-      preferredContactMode: "",
-      whatsappNumber: "",
-      timePreference: "",
-    },
-  });
-
   useEffect(() => {
     if (patient) {
       form.reset({
