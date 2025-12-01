@@ -442,6 +442,9 @@ export default function PatientCard() {
         title: "Success",
         description: "Patient deleted successfully",
       });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/patients"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/analytics"] });
       navigate("/patients");
     },
     onError: (error: any) => {

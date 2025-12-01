@@ -35,7 +35,7 @@ import { formatDateTimeIST } from "@/lib/timezone";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -138,6 +138,9 @@ export default function VisitDetailsPage() {
         title: "Success",
         description: "Visit deleted successfully",
       });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/visits"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/analytics"] });
       navigate("/visits");
     },
     onError: (error: any) => {
