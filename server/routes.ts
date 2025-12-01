@@ -47,7 +47,7 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
           role: user.role,
           email: user.email,
         },
-        (err) => {
+        (err: any) => {
           if (err) return res.status(500).json({ message: "Login failed" });
           res.status(201).json({ message: "User created successfully", user });
         }

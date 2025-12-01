@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { queryClient } from "@/lib/queryClient";
 
 export default function Auth() {
   const [, navigate] = useLocation();
@@ -24,6 +25,7 @@ export default function Auth() {
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           email,
           password,
@@ -37,6 +39,11 @@ export default function Auth() {
       }
 
       toast({ title: "Success", description: isSignUp ? "Account created!" : "Logged in successfully!" });
+      
+      // Invalidate the auth query cache to force a refresh
+      await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      
+      // Navigate to dashboard
       navigate("/");
     } catch (error) {
       toast({
