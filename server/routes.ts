@@ -2,8 +2,9 @@ import type { Express } from "express";
 import type { Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
-import { insertPatientSchema, insertVisitSchema, insertPaymentSchema, insertTeleConsultRequestSchema } from "@shared/schema";
+import { insertPatientSchema, insertVisitSchema, insertPaymentSchema, insertTeleConsultRequestSchema, type InsertPayment } from "@shared/schema";
 import { differenceInHours } from "date-fns";
+import { z } from "zod";
 
 export async function registerRoutes(server: Server, app: Express): Promise<void> {
   // Auth middleware
@@ -241,7 +242,26 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
 
   app.patch("/api/tele-consult-requests/:id", isAuthenticated, async (req, res) => {
     try {
-      const request = await storage.updateTeleConsultRequest(req.params.id, req.body);
+      const updateSchema = z.object({
+        status: z.string().optional(),
+        confirmedDatetime: z.string().optional(),
+        meetingLink: z.string().optional().nullable(),
+        consultChannel: z.string().optional().nullable(),
+        notesInternal: z.string().optional().nullable(),
+      });
+
+      const parsed = updateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid request data", errors: parsed.error.errors });
+      }
+
+      // Convert confirmedDatetime string to Date if present
+      const updateData: any = { ...parsed.data };
+      if (updateData.confirmedDatetime && typeof updateData.confirmedDatetime === 'string') {
+        updateData.confirmedDatetime = new Date(updateData.confirmedDatetime);
+      }
+
+      const request = await storage.updateTeleConsultRequest(req.params.id, updateData);
       res.json(request);
     } catch (error) {
       console.error("Error updating tele-consult request:", error);

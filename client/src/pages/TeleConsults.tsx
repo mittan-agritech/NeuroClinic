@@ -284,7 +284,13 @@ export default function TeleConsults() {
       data,
     }: {
       id: string;
-      data: Partial<TeleConsultRequest>;
+      data: {
+        status?: string;
+        confirmedDatetime?: string;
+        meetingLink?: string | null;
+        consultChannel?: string | null;
+        notesInternal?: string | null;
+      };
     }) => {
       await apiRequest("PATCH", `/api/tele-consult-requests/${id}`, data);
     },
