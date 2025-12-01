@@ -130,6 +130,33 @@ export const medicationSchema = z.object({
   specialInstructions: z.string().optional(),
 });
 
+// Test Library (Master list managed by doctor)
+export const testLibrary = pgTable("test_library", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  testName: varchar("test_name", { length: 255 }).notNull(),
+  testType: varchar("test_type", { length: 100 }), // e.g., Blood, Imaging, ECG, etc.
+  unit: varchar("unit", { length: 100 }), // e.g., mg/dL, mmol/L
+  normalRangeLow: varchar("normal_range_low", { length: 100 }),
+  normalRangeHigh: varchar("normal_range_high", { length: 100 }),
+  commonValues: text("common_values").array(), // e.g., ["100", "200", "300"]
+  description: text("description"),
+  createdByUserId: varchar("created_by_user_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Test prescription type (used in visits)
+export const testPrescriptionSchema = z.object({
+  id: z.string().optional(), // Reference to test library
+  testName: z.string(),
+  testType: z.string().optional(),
+  unit: z.string().optional(),
+  normalRangeLow: z.string().optional(),
+  normalRangeHigh: z.string().optional(),
+  priority: z.enum(["Routine", "Urgent"]).optional(),
+  notes: z.string().optional(),
+});
+
 // Visits table
 export const visits = pgTable("visits", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -143,7 +170,7 @@ export const visits = pgTable("visits", {
   provisionalDiagnosis: text("provisional_diagnosis"),
   finalDiagnosis: text("final_diagnosis"),
   diagnosisTags: text("diagnosis_tags").array(),
-  testsAdvised: text("tests_advised"),
+  testsAdvised: jsonb("tests_advised").$type<z.infer<typeof testPrescriptionSchema>[]>(),
   testsDone: jsonb("tests_done").$type<z.infer<typeof testRecordSchema>[]>(),
   attachments: jsonb("attachments").$type<z.infer<typeof attachmentSchema>[]>(),
   consultationNotes: text("consultation_notes"),
@@ -343,6 +370,10 @@ export type InsertTeleConsultRequest = z.infer<typeof insertTeleConsultRequestSc
 export type TestRecord = z.infer<typeof testRecordSchema>;
 export type Attachment = z.infer<typeof attachmentSchema>;
 export type Medication = z.infer<typeof medicationSchema>;
+export type TestPrescription = z.infer<typeof testPrescriptionSchema>;
 export type MedicationLibraryItem = typeof medicationLibrary.$inferSelect;
 export const insertMedicationLibrarySchema = createInsertSchema(medicationLibrary).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertMedicationLibrary = z.infer<typeof insertMedicationLibrarySchema>;
+export type TestLibraryItem = typeof testLibrary.$inferSelect;
+export const insertTestLibrarySchema = createInsertSchema(testLibrary).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertTestLibrary = z.infer<typeof insertTestLibrarySchema>;
