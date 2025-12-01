@@ -362,7 +362,7 @@ export function PrintVisitModal({ open, onOpenChange, visit }: PrintVisitModalPr
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
+      <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle>Print Visit Report</DialogTitle>
           <DialogDescription>
@@ -370,8 +370,8 @@ export function PrintVisitModal({ open, onOpenChange, visit }: PrintVisitModalPr
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea className="flex-1 pr-4">
-          <div className="space-y-4">
+        <ScrollArea className="flex-1 min-h-0 pr-4">
+          <div className="space-y-4 pr-4">
             {Object.entries(AVAILABLE_FIELDS).map(([sectionKey, section]) => {
               const sectionFields = section.fields;
               const allSelected = sectionFields.every(f => selectedFields.has(f.id));
