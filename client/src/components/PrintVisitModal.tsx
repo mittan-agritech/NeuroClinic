@@ -3,7 +3,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { jsPDF } from "jspdf";
 import html2canvas from "html2canvas";
 import { Loader2, Download } from "lucide-react";
@@ -362,7 +361,7 @@ export function PrintVisitModal({ open, onOpenChange, visit }: PrintVisitModalPr
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
         <DialogHeader>
           <DialogTitle>Print Visit Report</DialogTitle>
           <DialogDescription>
@@ -370,8 +369,8 @@ export function PrintVisitModal({ open, onOpenChange, visit }: PrintVisitModalPr
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea className="flex-1 min-h-0 pr-4">
-          <div className="space-y-4 pr-4">
+        <div className="flex-1 overflow-y-auto pr-4">
+          <div className="space-y-4">
             {Object.entries(AVAILABLE_FIELDS).map(([sectionKey, section]) => {
               const sectionFields = section.fields;
               const allSelected = sectionFields.every(f => selectedFields.has(f.id));
@@ -417,9 +416,9 @@ export function PrintVisitModal({ open, onOpenChange, visit }: PrintVisitModalPr
               );
             })}
           </div>
-        </ScrollArea>
+        </div>
 
-        <div className="flex gap-3 pt-4 border-t">
+        <div className="flex gap-3 pt-4 border-t mt-4">
           <Button
             variant="outline"
             onClick={() => onOpenChange(false)}
