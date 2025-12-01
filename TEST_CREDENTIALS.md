@@ -1,12 +1,26 @@
 # NeuroClinic - MVP Test Credentials
 
-This document provides instructions to test the NeuroClinic MVP with different user roles and their permissions.
+This document provides test credentials to showcase the NeuroClinic MVP with different user roles and their permissions.
 
-## How to Login
+## Email/Password Login Credentials
 
-The app uses **Replit Auth** (OpenID Connect) for secure authentication. You DON'T need the test email/password combinations below - instead:
+### Doctor Account (Full Admin Access)
+**Email:** `doctor@neuroclinic.local`  
+**Password:** `doctor123`  
+**Role:** Doctor  
+**Access Level:** Full administrative access
 
-1. Click "Login" button
+### Receptionist Account (Operational Access)
+**Email:** `receptionist@neuroclinic.local`  
+**Password:** `receptionist123`  
+**Role:** Receptionist/Staff  
+**Access Level:** Operational functions (limited admin access)
+
+## Alternative: Replit Auth
+
+You can also use **Replit Auth** (OpenID Connect) for secure authentication. Choose any login method:
+
+1. Click "Login" button on the login page
 2. Choose any login method:
    - **Continue with Google** (fastest)
    - **Continue with Apple**
@@ -18,7 +32,9 @@ The app uses **Replit Auth** (OpenID Connect) for secure authentication. You DON
 ## Test User Roles
 
 ### 1. Doctor Account (Full Admin Access)
-**Access Level:** Full administrative access (automatically assigned on first login)
+**Email:** `doctor@neuroclinic.local`  
+**Password:** `doctor123`  
+**Access Level:** Full administrative access
 
 **Doctor Permissions:**
 - ✅ View all patients and patient records
@@ -41,10 +57,9 @@ The app uses **Replit Auth** (OpenID Connect) for secure authentication. You DON
 ---
 
 ### 2. Receptionist/Staff Account (Operational Access)
+**Email:** `receptionist@neuroclinic.local`  
+**Password:** `receptionist123`  
 **Access Level:** Operational functions (limited admin access)
-
-**To test Receptionist role:**
-Open the app in a **new incognito window** and login with a different email or Replit account to see permission restrictions.
 
 **Receptionist Permissions:**
 - ✅ View all patients and patient records
@@ -71,22 +86,28 @@ Open the app in a **new incognito window** and login with a different email or R
 ## How to Test Each Role
 
 ### Testing Doctor Account:
-1. Open the app normally and login (you get Doctor role automatically)
-2. Try creating a new patient - should succeed
-3. Try updating a patient's medical information - should succeed
-4. Try approving a tele-consultation request - should succeed
-5. Try updating a payment status - should succeed
+1. Click "Login" → choose "Sign in with email/password" option
+2. Enter: `doctor@neuroclinic.local` / `doctor123`
+3. You'll have Doctor role with full access to:
+   - Create new patients
+   - Update patient medical information
+   - Approve tele-consultation requests
+   - Update payment status
 
 ### Testing Receptionist Account:
-To switch roles for testing, after logging in as doctor:
-1. Open your browser's developer console (F12 or Cmd+Option+I)
-2. Go to "Application" → "Cookies" → find the Replit domain
-3. Or open an **incognito window** and login with a different email/Replit account
+1. Logout or open the app in a **new incognito window**
+2. Click "Login" → choose "Sign in with email/password" option
+3. Enter: `receptionist@neuroclinic.local` / `receptionist123`
 4. You'll be restricted from:
-   - Creating new patients (Doctor only)
-   - Updating patient info (Doctor only)
-   - Approving tele-consultations (Doctor only)
-   - Updating payment status (Doctor only)
+   - Creating new patients (Doctor only) - will see "Forbidden" error
+   - Updating patient info (Doctor only) - will see "Forbidden" error
+   - Approving tele-consultations (Doctor only) - will see "Forbidden" error
+   - Updating payment status (Doctor only) - will see "Forbidden" error
+5. You can still:
+   - View all patient records
+   - Create and update visits
+   - Request tele-consultations
+   - View payments and history
 
 ---
 

@@ -12,14 +12,16 @@ Preferred communication style: Simple, everyday language.
 
 ## MVP Test Credentials
 
-### Test Users
+### Email/Password Login
 **Doctor Account (Full Admin Access):**
 - Email: `doctor@neuroclinic.local`
+- Password: `doctor123`
 - Role: Doctor
 - Permissions: Create/update patients, manage visits, approve tele-consults, update payments
 
 **Receptionist Account (Operational Access):**
 - Email: `receptionist@neuroclinic.local`
+- Password: `receptionist123`
 - Role: Receptionist/Staff
 - Permissions: View/create visits, create tele-consult requests, view data (limited admin operations)
 
