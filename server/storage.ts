@@ -351,8 +351,8 @@ export class DatabaseStorage implements IStorage {
     // Delete any tele-consult requests linked to this visit
     await db.delete(teleConsultRequests).where(eq(teleConsultRequests.linkedVisitId, id));
     
-    // Delete any visits that are linked to this visit (follow-up visits)
-    await db.delete(visits).where(eq(visits.linkedVisitId, id));
+    // Delete any follow-up visits (where linkedFirstVisitId points to this visit)
+    await db.delete(visits).where(eq(visits.linkedFirstVisitId, id));
     
     // Finally delete the visit itself
     await db.delete(visits).where(eq(visits.id, id));
