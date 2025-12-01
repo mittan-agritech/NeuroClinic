@@ -100,8 +100,23 @@ export const attachmentSchema = z.object({
   uploadedAt: z.string(),
 });
 
-// Medication type
+// Medication Library (Master list managed by doctor)
+export const medicationLibrary = pgTable("medication_library", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  drugName: varchar("drug_name", { length: 255 }).notNull(),
+  strength: varchar("strength", { length: 100 }),
+  form: varchar("form", { length: 100 }),
+  route: varchar("route", { length: 100 }),
+  commonDosages: text("common_dosages").array(), // e.g., ["250mg", "500mg"]
+  commonFrequencies: text("common_frequencies").array(), // e.g., ["Once daily", "Twice daily"]
+  createdByUserId: varchar("created_by_user_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Medication type (used in visits)
 export const medicationSchema = z.object({
+  id: z.string().optional(), // Reference to medication library
   drugName: z.string(),
   strength: z.string().optional(),
   form: z.string().optional(),
@@ -327,3 +342,6 @@ export type InsertTeleConsultRequest = z.infer<typeof insertTeleConsultRequestSc
 export type TestRecord = z.infer<typeof testRecordSchema>;
 export type Attachment = z.infer<typeof attachmentSchema>;
 export type Medication = z.infer<typeof medicationSchema>;
+export type MedicationLibraryItem = typeof medicationLibrary.$inferSelect;
+export const insertMedicationLibrarySchema = createInsertSchema(medicationLibrary).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertMedicationLibrary = z.infer<typeof insertMedicationLibrarySchema>;

@@ -1,194 +1,338 @@
-import { Link, useLocation } from "wouter";
-import { useAuth } from "@/hooks/useAuth";
-import { ThemeToggle } from "./ThemeToggle";
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  SidebarProvider,
-  Sidebar,
-  SidebarContent,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuItem,
-  SidebarMenuButton,
-  SidebarTrigger,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarGroupContent,
-} from "@/components/ui/sidebar";
-import {
-  Brain,
-  LayoutDashboard,
-  Users,
-  Calendar,
-  Video,
-  LogOut,
-  Settings,
-  ChevronDown,
-  BarChart3,
-} from "lucide-react";
-import { getInitials } from "@/lib/utils";
-import { Badge } from "./ui/badge";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { AlertCircle, Plus, Trash2, Pill } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
-const navItems = [
-  {
-    title: "Dashboard",
-    path: "/",
-    icon: LayoutDashboard,
-  },
-  {
-    title: "Patients",
-    path: "/patients",
-    icon: Users,
-  },
-  {
-    title: "Visits",
-    path: "/visits",
-    icon: Calendar,
-  },
-  {
-    title: "Tele-Consults",
-    path: "/tele-consults",
-    icon: Video,
-  },
-  {
-    title: "Analytics",
-    path: "/analytics",
-    icon: BarChart3,
-    doctorOnly: true,
-  },
-];
+const medicationFormSchema = z.object({
+  drugName: z.string().min(1, "Drug name is required"),
+  strength: z.string().optional(),
+  form: z.string().optional(),
+  route: z.string().optional(),
+  commonDosages: z.string().optional(), // comma-separated
+  commonFrequencies: z.string().optional(), // comma-separated
+});
 
-interface AppLayoutProps {
-  children: React.ReactNode;
+type MedicationFormValues = z.infer<typeof medicationFormSchema>;
+
+interface MedicationLibraryItem {
+  id: string;
+  drugName: string;
+  strength?: string;
+  form?: string;
+  route?: string;
+  commonDosages?: string[];
+  commonFrequencies?: string[];
 }
 
-export function AppLayout({ children }: AppLayoutProps) {
-  const { user } = useAuth();
-  const [location] = useLocation();
+export default function Medications() {
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
-  const userName = user?.firstName && user?.lastName
-    ? `${user.firstName} ${user.lastName}`
-    : user?.email || "User";
+  const { data: medications, isLoading } = useQuery<MedicationLibraryItem[]>({
+    queryKey: ["/api/medications"],
+  });
 
-  const style = {
-    "--sidebar-width": "16rem",
-    "--sidebar-width-icon": "4rem",
+  const form = useForm<MedicationFormValues>({
+    resolver: zodResolver(medicationFormSchema),
+    defaultValues: {
+      drugName: "",
+      strength: "",
+      form: "",
+      route: "",
+      commonDosages: "",
+      commonFrequencies: "",
+    },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (values: MedicationFormValues) => {
+      const payload = {
+        drugName: values.drugName,
+        strength: values.strength || null,
+        form: values.form || null,
+        route: values.route || null,
+        commonDosages: values.commonDosages ? values.commonDosages.split(",").map(s => s.trim()).filter(Boolean) : [],
+        commonFrequencies: values.commonFrequencies ? values.commonFrequencies.split(",").map(s => s.trim()).filter(Boolean) : [],
+      };
+      
+      if (editingId) {
+        await apiRequest("PATCH", `/api/medications/${editingId}`, payload);
+      } else {
+        await apiRequest("POST", "/api/medications", payload);
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/medications"] });
+      toast({
+        title: editingId ? "Medication updated" : "Medication added",
+        description: editingId ? "Medication has been updated successfully." : "New medication has been added to your library.",
+      });
+      form.reset();
+      setEditingId(null);
+      setOpen(false);
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to save medication. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/medications/${id}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/medications"] });
+      toast({
+        title: "Medication deleted",
+        description: "Medication has been removed from your library.",
+      });
+    },
+  });
+
+  const handleEdit = (med: MedicationLibraryItem) => {
+    setEditingId(med.id);
+    form.reset({
+      drugName: med.drugName,
+      strength: med.strength || "",
+      form: med.form || "",
+      route: med.route || "",
+      commonDosages: med.commonDosages?.join(", ") || "",
+      commonFrequencies: med.commonFrequencies?.join(", ") || "",
+    });
+    setOpen(true);
   };
 
-  return (
-    <SidebarProvider style={style as React.CSSProperties}>
-      <div className="flex h-screen w-full">
-        <Sidebar>
-          <SidebarHeader className="p-4 border-b border-sidebar-border">
-            <Link href="/" className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-primary flex items-center justify-center flex-shrink-0">
-                <Brain className="w-6 h-6 text-primary-foreground" />
-              </div>
-              <div className="flex flex-col min-w-0">
-                <span className="font-bold text-base truncate">NeuroClinic</span>
-                <span className="text-xs text-muted-foreground truncate">
-                  Dr. Tarun K. Pandey
-                </span>
-              </div>
-            </Link>
-          </SidebarHeader>
+  const handleAddNew = () => {
+    setEditingId(null);
+    form.reset();
+    setOpen(true);
+  };
 
-          <SidebarContent>
-            <SidebarGroup>
-              <SidebarGroupLabel className="text-xs font-semibold uppercase tracking-wide px-2">
-                Navigation
-              </SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {navItems.map((item) => (
-                    <SidebarMenuItem key={item.path}>
-                      <SidebarMenuButton
-                        asChild
-                        isActive={location === item.path}
-                        data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, "-")}`}
-                      >
-                        <Link href={item.path}>
-                          <item.icon className="w-5 h-5" />
-                          <span>{item.title}</span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          </SidebarContent>
-
-          <SidebarFooter className="p-3 border-t border-sidebar-border">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  className="w-full justify-start gap-3 px-2 h-auto py-2"
-                  data-testid="button-user-menu"
-                >
-                  <Avatar className="h-8 w-8">
-                    <AvatarImage
-                      src={user?.profileImageUrl || undefined}
-                      alt={userName}
-                      className="object-cover"
-                    />
-                    <AvatarFallback className="text-xs">
-                      {getInitials(userName)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="flex flex-col items-start min-w-0 flex-1">
-                    <span className="text-sm font-medium truncate w-full text-left">
-                      {userName}
-                    </span>
-                    <Badge variant="secondary" className="text-[10px] h-4 px-1.5">
-                      {user?.role === "doctor" ? "Doctor" : "Staff"}
-                    </Badge>
-                  </div>
-                  <ChevronDown className="w-4 h-4 text-muted-foreground" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuLabel>My Account</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem asChild data-testid="menu-item-settings">
-                  <Link href="/settings" className="flex items-center cursor-pointer">
-                    <Settings className="w-4 h-4 mr-2" />
-                    Settings
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem asChild data-testid="menu-item-logout">
-                  <a href="/api/logout" className="flex items-center text-destructive">
-                    <LogOut className="w-4 h-4 mr-2" />
-                    Log Out
-                  </a>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </SidebarFooter>
-        </Sidebar>
-
-        <div className="flex flex-col flex-1 min-w-0">
-          <header className="flex items-center justify-between gap-4 px-4 py-3 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-40">
-            <SidebarTrigger data-testid="button-sidebar-toggle" />
-            <ThemeToggle />
-          </header>
-          <main className="flex-1 overflow-auto">
-            {children}
-          </main>
+  if (isLoading) {
+    return (
+      <div className="p-6 space-y-4">
+        <Skeleton className="h-10 w-48" />
+        <div className="grid gap-4">
+          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-24" />)}
         </div>
       </div>
-    </SidebarProvider>
+    );
+  }
+
+  return (
+    <div className="p-6 space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 dark:from-blue-400 dark:to-purple-400 bg-clip-text text-transparent">
+            Medication Library
+          </h1>
+          <p className="text-muted-foreground">Manage your medications for quick recommendations</p>
+        </div>
+
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger asChild>
+            <Button onClick={handleAddNew} className="bg-gradient-to-r from-blue-500 to-purple-600">
+              <Plus className="w-4 h-4 mr-2" />
+              Add Medication
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>{editingId ? "Edit Medication" : "Add New Medication"}</DialogTitle>
+              <DialogDescription>
+                {editingId ? "Update medication details" : "Add a new medication to your library for quick recommendations"}
+              </DialogDescription>
+            </DialogHeader>
+
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit((v) => createMutation.mutate(v))} className="space-y-4">
+                <FormField
+                  control={form.control}
+                  name="drugName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Drug Name *</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g., Ibuprofen, Aspirin" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="strength"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Strength</FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g., 500mg, 10ml" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="form"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Form</FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g., Tablet, Syrup" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="route"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Route</FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g., Oral, IV" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <FormField
+                  control={form.control}
+                  name="commonDosages"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Common Dosages (comma-separated)</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g., 250mg, 500mg, 1g" {...field} />
+                      </FormControl>
+                      <p className="text-xs text-muted-foreground">Add dosages you commonly prescribe</p>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="commonFrequencies"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Common Frequencies (comma-separated)</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g., Once daily, Twice daily, As needed" {...field} />
+                      </FormControl>
+                      <p className="text-xs text-muted-foreground">Add frequencies you commonly prescribe</p>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <div className="flex gap-3 justify-end pt-4">
+                  <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={createMutation.isPending} className="bg-gradient-to-r from-blue-500 to-purple-600">
+                    {createMutation.isPending ? "Saving..." : "Save Medication"}
+                  </Button>
+                </div>
+              </form>
+            </Form>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {medications && medications.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+            <Pill className="w-12 h-12 text-muted-foreground mb-4 opacity-50" />
+            <h3 className="font-medium mb-2">No medications yet</h3>
+            <p className="text-muted-foreground mb-4">Add medications to your library for quick recommendations</p>
+            <Button onClick={handleAddNew} className="bg-gradient-to-r from-blue-500 to-purple-600">
+              <Plus className="w-4 h-4 mr-2" />
+              Add First Medication
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4">
+          {medications?.map((med) => (
+            <Card key={med.id} className="hover-elevate">
+              <CardContent className="p-6">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-3 mb-2">
+                      <h3 className="text-lg font-semibold">{med.drugName}</h3>
+                      {med.strength && <Badge variant="secondary">{med.strength}</Badge>}
+                      {med.form && <Badge variant="outline">{med.form}</Badge>}
+                    </div>
+                    
+                    {(med.commonDosages || med.commonFrequencies) && (
+                      <div className="grid grid-cols-2 gap-4 mt-3 text-sm">
+                        {med.commonDosages && med.commonDosages.length > 0 && (
+                          <div className="p-2 bg-blue-50 dark:bg-blue-950/20 rounded">
+                            <p className="text-xs text-muted-foreground mb-1">Common Dosages:</p>
+                            <p className="font-medium">{med.commonDosages.join(", ")}</p>
+                          </div>
+                        )}
+                        {med.commonFrequencies && med.commonFrequencies.length > 0 && (
+                          <div className="p-2 bg-purple-50 dark:bg-purple-950/20 rounded">
+                            <p className="text-xs text-muted-foreground mb-1">Common Frequencies:</p>
+                            <p className="font-medium">{med.commonFrequencies.join(", ")}</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleEdit(med)}
+                      data-testid={`button-edit-medication-${med.id}`}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => deleteMutation.mutate(med.id)}
+                      disabled={deleteMutation.isPending}
+                      data-testid={`button-delete-medication-${med.id}`}
+                    >
+                      <Trash2 className="w-4 h-4 text-destructive" />
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

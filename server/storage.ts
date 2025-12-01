@@ -77,6 +77,12 @@ export interface IStorage {
 
   // Analytics operations
   getAnalytics(startDate: Date, endDate: Date): Promise<any>;
+
+  // Medication Library operations
+  getMedicationLibrary(): Promise<any[]>;
+  createMedicationLibraryItem(medication: any): Promise<any>;
+  updateMedicationLibraryItem(id: string, medication: any): Promise<any>;
+  deleteMedicationLibraryItem(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -638,6 +644,25 @@ export class DatabaseStorage implements IStorage {
         visitCompletionRate: allVisits.filter((v) => v.status === "Completed").length / Math.max(allVisits.length, 1),
       },
     };
+  }
+
+  // Medication Library operations
+  async getMedicationLibrary(): Promise<any[]> {
+    return db.select().from(medicationLibrary).orderBy(medicationLibrary.drugName);
+  }
+
+  async createMedicationLibraryItem(medication: any): Promise<any> {
+    const [item] = await db.insert(medicationLibrary).values(medication).returning();
+    return item;
+  }
+
+  async updateMedicationLibraryItem(id: string, medication: any): Promise<any> {
+    const [item] = await db.update(medicationLibrary).set({ ...medication, updatedAt: new Date() }).where(eq(medicationLibrary.id, id)).returning();
+    return item;
+  }
+
+  async deleteMedicationLibraryItem(id: string): Promise<void> {
+    await db.delete(medicationLibrary).where(eq(medicationLibrary.id, id));
   }
 
   async getDiagnosisTags(): Promise<string[]> {

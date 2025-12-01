@@ -118,6 +118,47 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
     }
   });
 
+  // Medication Library (Doctor only)
+  app.get("/api/medications", isAuthenticated, isDoctorOnly, async (req, res) => {
+    try {
+      const medications = await storage.getMedicationLibrary();
+      res.json(medications);
+    } catch (error) {
+      console.error("Error fetching medications:", error);
+      res.status(500).json({ message: "Failed to fetch medications" });
+    }
+  });
+
+  app.post("/api/medications", isAuthenticated, isDoctorOnly, async (req: any, res) => {
+    try {
+      const medication = await storage.createMedicationLibraryItem({ ...req.body, createdByUserId: req.user.id });
+      res.json(medication);
+    } catch (error) {
+      console.error("Error creating medication:", error);
+      res.status(500).json({ message: "Failed to create medication" });
+    }
+  });
+
+  app.patch("/api/medications/:id", isAuthenticated, isDoctorOnly, async (req: any, res) => {
+    try {
+      const medication = await storage.updateMedicationLibraryItem(req.params.id, req.body);
+      res.json(medication);
+    } catch (error) {
+      console.error("Error updating medication:", error);
+      res.status(500).json({ message: "Failed to update medication" });
+    }
+  });
+
+  app.delete("/api/medications/:id", isAuthenticated, isDoctorOnly, async (req: any, res) => {
+    try {
+      await storage.deleteMedicationLibraryItem(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting medication:", error);
+      res.status(500).json({ message: "Failed to delete medication" });
+    }
+  });
+
   // Patient routes
   app.get("/api/patients", isAuthenticated, async (req, res) => {
     try {
