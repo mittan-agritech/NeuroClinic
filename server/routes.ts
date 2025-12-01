@@ -390,9 +390,6 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
     try {
       const doctorId = req.user.claims.sub;
       
-      // Clear existing data
-      await storage.deleteAllPatients?.();
-      
       const patientNames = [
         { name: "Rajesh Kumar Sharma", gender: "Male", dob: "1975-03-15", phone: "9876543210", city: "Delhi" },
         { name: "Priya Desai", gender: "Female", dob: "1982-07-22", phone: "9876543211", city: "Mumbai" },
@@ -433,7 +430,6 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
 
       // Create visits for today and next 3 days
       const today = new Date("2025-12-01");
-      const visitStatuses = ["Completed", "Scheduled"];
       const visitTypes = ["In-clinic", "Video"];
 
       for (let pIdx = 0; pIdx < patientIds.length; pIdx++) {
@@ -449,7 +445,7 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
             status: dayOffset === 0 ? "Completed" : "Scheduled",
             chiefComplaint: "Regular checkup",
             examination: "Patient stable",
-            finalDiagnosis: dayOffset === 0 ? "Mild tension headache" : null,
+            finalDiagnosis: dayOffset === 0 ? "Mild tension headache" : undefined,
             diagnosisTags: dayOffset === 0 ? ["Headache"] : [],
             medications: dayOffset === 0 ? [{ drugName: "Ibuprofen", strength: "400mg", form: "Tablet", dose: "1", frequency: "TDS", durationDays: 7 }] : [],
             notes: "Follow-up advised",
@@ -462,8 +458,7 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
               amount: "2000.00",
               paymentMode: ["UPI", "Cash"][pIdx % 2],
               paymentStatus: "Paid",
-              paidDate: visitDate.toISOString(),
-              upiAppUsed: pIdx % 2 === 0 ? "Google Pay" : "PhonePe",
+              upiApp: pIdx % 2 === 0 ? "Google Pay" : "PhonePe",
             });
           }
         }
@@ -477,7 +472,7 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
 
         await storage.createTeleConsultRequest({
           patientId: patientIds[pIdx],
-          requestedDateTime: consultDate.toISOString(),
+          requestedDate: consultDate,
           consultationType: pIdx % 2 === 0 ? "Video" : "Telephonic",
           status: ["Scheduled", "Completed"][pIdx % 2],
           meetingLink: `https://meet.example.com/${Math.random().toString(36).slice(2, 9)}`,
