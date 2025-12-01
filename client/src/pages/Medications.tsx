@@ -13,6 +13,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 
 const medicationFormSchema = z.object({
   drugName: z.string().min(1, "Drug name is required"),
@@ -37,8 +38,10 @@ interface MedicationLibraryItem {
 
 export default function Medications() {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const isDoctorUser = user?.role === "doctor";
 
   const { data: medications, isLoading } = useQuery<MedicationLibraryItem[]>({
     queryKey: ["/api/medications"],
@@ -147,10 +150,12 @@ export default function Medications() {
 
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
-            <Button onClick={handleAddNew} className="bg-gradient-to-r from-blue-500 to-purple-600">
-              <Plus className="w-4 h-4 mr-2" />
-              Add Medication
-            </Button>
+            {isDoctorUser && (
+              <Button onClick={handleAddNew} className="bg-gradient-to-r from-blue-500 to-purple-600">
+                <Plus className="w-4 h-4 mr-2" />
+                Add Medication
+              </Button>
+            )}
           </DialogTrigger>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
