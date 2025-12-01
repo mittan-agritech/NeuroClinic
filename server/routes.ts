@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import type { Server } from "http";
 import { storage } from "./storage";
-import { setupAuth, isAuthenticated } from "./replitAuth";
+import { setupAuth, isAuthenticated, isDoctorOnly } from "./replitAuth";
 import { insertPatientSchema, insertVisitSchema, insertPaymentSchema, insertTeleConsultRequestSchema, type InsertPayment } from "@shared/schema";
 import { differenceInHours } from "date-fns";
 import { z } from "zod";
@@ -68,7 +68,7 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
     }
   });
 
-  app.post("/api/patients", isAuthenticated, async (req: any, res) => {
+  app.post("/api/patients", isAuthenticated, isDoctorOnly, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const parsed = insertPatientSchema.safeParse({
@@ -88,7 +88,7 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
     }
   });
 
-  app.patch("/api/patients/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/patients/:id", isAuthenticated, isDoctorOnly, async (req, res) => {
     try {
       const patient = await storage.updatePatient(req.params.id, req.body);
       res.json(patient);
@@ -194,7 +194,7 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
     }
   });
 
-  app.patch("/api/payments/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/payments/:id", isAuthenticated, isDoctorOnly, async (req, res) => {
     try {
       const { paymentStatus, paymentDate, paymentMode, transactionReference, upiApp } = req.body;
       
@@ -240,7 +240,7 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
     }
   });
 
-  app.patch("/api/tele-consult-requests/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/tele-consult-requests/:id", isAuthenticated, isDoctorOnly, async (req, res) => {
     try {
       const updateSchema = z.object({
         status: z.string().optional(),

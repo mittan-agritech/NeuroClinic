@@ -158,3 +158,14 @@ export const isAuthenticated: RequestHandler = async (req, res, next) => {
     return;
   }
 };
+
+// Role-based access control middleware
+export const isDoctorOnly: RequestHandler = async (req, res, next) => {
+  const user = req.user as any;
+
+  if (!user || user.role !== "doctor") {
+    return res.status(403).json({ message: "Forbidden: Doctor access required" });
+  }
+
+  return next();
+};
