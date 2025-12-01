@@ -148,15 +148,14 @@ export default function Medications() {
           <p className="text-muted-foreground">Manage your medications for quick recommendations</p>
         </div>
 
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            {isDoctorUser && (
+        {isDoctorUser && (
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
               <Button onClick={handleAddNew} className="bg-gradient-to-r from-blue-500 to-purple-600">
                 <Plus className="w-4 h-4 mr-2" />
                 Add Medication
               </Button>
-            )}
-          </DialogTrigger>
+            </DialogTrigger>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle>{editingId ? "Edit Medication" : "Add New Medication"}</DialogTitle>
@@ -266,7 +265,8 @@ export default function Medications() {
               </form>
             </Form>
           </DialogContent>
-        </Dialog>
+          </Dialog>
+        )}
       </div>
 
       {medications && medications.length === 0 ? (
@@ -275,10 +275,12 @@ export default function Medications() {
             <Pill className="w-12 h-12 text-muted-foreground mb-4 opacity-50" />
             <h3 className="font-medium mb-2">No medications yet</h3>
             <p className="text-muted-foreground mb-4">Add medications to your library for quick recommendations</p>
-            <Button onClick={handleAddNew} className="bg-gradient-to-r from-blue-500 to-purple-600">
-              <Plus className="w-4 h-4 mr-2" />
-              Add First Medication
-            </Button>
+            {isDoctorUser && (
+              <Button onClick={handleAddNew} className="bg-gradient-to-r from-blue-500 to-purple-600">
+                <Plus className="w-4 h-4 mr-2" />
+                Add First Medication
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : (
@@ -312,25 +314,27 @@ export default function Medications() {
                     )}
                   </div>
 
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleEdit(med)}
-                      data-testid={`button-edit-medication-${med.id}`}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => deleteMutation.mutate(med.id)}
-                      disabled={deleteMutation.isPending}
-                      data-testid={`button-delete-medication-${med.id}`}
-                    >
-                      <Trash2 className="w-4 h-4 text-destructive" />
-                    </Button>
-                  </div>
+                  {isDoctorUser && (
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleEdit(med)}
+                        data-testid={`button-edit-medication-${med.id}`}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => deleteMutation.mutate(med.id)}
+                        disabled={deleteMutation.isPending}
+                        data-testid={`button-delete-medication-${med.id}`}
+                      >
+                        <Trash2 className="w-4 h-4 text-destructive" />
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>

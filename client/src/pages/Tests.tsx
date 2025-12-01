@@ -13,6 +13,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 
 const testFormSchema = z.object({
   testName: z.string().min(1, "Test name is required"),
@@ -39,8 +40,10 @@ interface TestLibraryItem {
 
 export default function Tests() {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const isDoctorUser = user?.role === "doctor";
 
   const { data: tests, isLoading } = useQuery<TestLibraryItem[]>({
     queryKey: ["/api/tests"],
@@ -150,13 +153,14 @@ export default function Tests() {
           <p className="text-muted-foreground">Manage medical tests and diagnostic procedures</p>
         </div>
 
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button onClick={handleAddNew} className="bg-gradient-to-r from-blue-500 to-purple-600">
-              <Plus className="w-4 h-4 mr-2" />
-              Add Test
-            </Button>
-          </DialogTrigger>
+        {isDoctorUser && (
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button onClick={handleAddNew} className="bg-gradient-to-r from-blue-500 to-purple-600">
+                <Plus className="w-4 h-4 mr-2" />
+                Add Test
+              </Button>
+            </DialogTrigger>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle>{editingId ? "Edit Test" : "Add New Test"}</DialogTitle>
