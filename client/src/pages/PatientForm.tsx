@@ -213,6 +213,8 @@ export default function PatientForm() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/patients"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/analytics"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard"] });
       toast({
         title: isEditing ? "Patient updated" : "Patient created",
         description: isEditing
