@@ -345,6 +345,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteVisit(id: string): Promise<void> {
+    // Delete associated payment first
+    await db.delete(payments).where(eq(payments.visitId, id));
+    
+    // Then delete the visit
     await db.delete(visits).where(eq(visits.id, id));
   }
 
