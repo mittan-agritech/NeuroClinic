@@ -622,6 +622,7 @@ export class DatabaseStorage implements IStorage {
     );
 
     const earnings: { [key: string]: { amount: number; count: number } } = {};
+    const newPatientsByDate: { [key: string]: Set<string> } = {};
     const ailments: { [key: string]: number } = {};
     const medications: { [key: string]: { count: number; frequencies: { [key: string]: number }; dosages: { [key: string]: number } } } = {};
     const visitTypes: { [key: string]: number } = {};
@@ -631,6 +632,7 @@ export class DatabaseStorage implements IStorage {
     visitsWithPatients.forEach(({ visit, patient, payment }) => {
       const date = new Date(visit.visitDate).toLocaleDateString();
       if (!earnings[date]) earnings[date] = { amount: 0, count: 0 };
+      if (!newPatientsByDate[date]) newPatientsByDate[date] = new Set();
       earnings[date].count++;
 
       if (payment?.paymentStatus === "Paid") {
@@ -662,6 +664,10 @@ export class DatabaseStorage implements IStorage {
           }
         });
       }
+
+      if (patient && patient.createdAt >= startDate && patient.createdAt <= endDate) {
+        newPatientsByDate[date].add(patient.id);
+      }
     });
 
     const allPatients = await db.select().from(patients);
@@ -676,7 +682,7 @@ export class DatabaseStorage implements IStorage {
       patients: Object.entries(earnings).map(([date, data]) => ({
         date,
         totalVisits: data.count,
-        newPatients: 0,
+        newPatients: newPatientsByDate[date]?.size || 0,
       })),
       ailments: Object.entries(ailments).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
       medications: Object.entries(medications)
