@@ -44,6 +44,7 @@ export const patients = pgTable("patients", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   patientCode: varchar("patient_code", { length: 20 }).unique().notNull(),
   fullName: varchar("full_name", { length: 255 }).notNull(),
+  profileImageUrl: text("profile_image_url"), // Base64 encoded image or URL
   gender: varchar("gender", { length: 20 }),
   dateOfBirth: date("date_of_birth"),
   maritalStatus: varchar("marital_status", { length: 50 }),

@@ -24,7 +24,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ArrowLeft, Save, Loader2 } from "lucide-react";
+import { ArrowLeft, Save, Loader2, Camera, X } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { generatePatientCode } from "@/lib/utils";
@@ -34,6 +35,7 @@ import { isUnauthorizedError } from "@/lib/authUtils";
 
 const patientFormSchema = z.object({
   fullName: z.string().min(2, "Name must be at least 2 characters"),
+  profileImageUrl: z.string().optional(),
   gender: z.string().optional(),
   dateOfBirth: z.string().optional(),
   maritalStatus: z.string().optional(),
@@ -99,10 +101,22 @@ export default function PatientForm() {
     enabled: isEditing,
   });
 
+  const handleImageCapture = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        form.setValue("profileImageUrl", reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const form = useForm<PatientFormValues>({
     resolver: zodResolver(patientFormSchema),
     defaultValues: {
       fullName: "",
+      profileImageUrl: "",
       gender: "",
       dateOfBirth: "",
       maritalStatus: "",
