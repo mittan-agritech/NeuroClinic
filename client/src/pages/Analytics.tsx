@@ -12,7 +12,7 @@ interface AnalyticsData {
   earnings: { date: string; amount: number; count: number }[];
   patients: { date: string; newPatients: number; totalVisits: number }[];
   ailments: { name: string; count: number }[];
-  medications: { name: string; count: number }[];
+  medications: { name: string; count: number; commonFrequencies: string[]; commonDosages: string[] }[];
   visitTypes: { type: string; count: number }[];
   summary: {
     totalEarnings: number;
@@ -278,11 +278,46 @@ export default function Analytics() {
               <BarChart data={analytics?.medications?.slice(0, 8) || []} layout="vertical">
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis type="number" />
-                <YAxis dataKey="name" type="category" width={100} />
+                <YAxis dataKey="name" type="category" width={150} />
                 <Tooltip />
                 <Bar dataKey="count" fill="#f59e0b" name="Prescriptions" />
               </BarChart>
             </ResponsiveContainer>
+          </CardContent>
+        </Card>
+
+        {/* Medication Details with Dosage & Frequency */}
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="text-lg">Medication Details - Dosage & Frequency Analysis</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4 max-h-96 overflow-y-auto">
+              {analytics?.medications?.slice(0, 10).map((med, idx) => (
+                <div key={idx} className="p-4 border border-blue-100 dark:border-blue-900/30 rounded-lg bg-blue-50/30 dark:bg-blue-950/10 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-semibold text-blue-900 dark:text-blue-100">{med.name}</h4>
+                    <span className="px-3 py-1 rounded-full bg-blue-600 text-white text-sm font-medium">{med.count} prescriptions</span>
+                  </div>
+                  
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div className="p-2 bg-white dark:bg-slate-900/30 rounded border border-blue-200 dark:border-blue-800">
+                      <p className="text-muted-foreground text-xs mb-1">Common Dosages:</p>
+                      <p className="font-medium">
+                        {med.commonDosages.length > 0 ? med.commonDosages.join(", ") : "Not specified"}
+                      </p>
+                    </div>
+                    
+                    <div className="p-2 bg-white dark:bg-slate-900/30 rounded border border-purple-200 dark:border-purple-800">
+                      <p className="text-muted-foreground text-xs mb-1">Common Frequencies:</p>
+                      <p className="font-medium">
+                        {med.commonFrequencies.length > 0 ? med.commonFrequencies.join(", ") : "Not specified"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </CardContent>
         </Card>
       </div>

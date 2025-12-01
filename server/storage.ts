@@ -564,7 +564,7 @@ export class DatabaseStorage implements IStorage {
 
     const earnings: { [key: string]: { amount: number; count: number } } = {};
     const ailments: { [key: string]: number } = {};
-    const medications: { [key: string]: number } = {};
+    const medications: { [key: string]: { count: number; frequencies: { [key: string]: number }; dosages: { [key: string]: number } } } = {};
     const visitTypes: { [key: string]: number } = {};
     let totalEarnings = 0;
     let newPatients = 0;
@@ -589,7 +589,18 @@ export class DatabaseStorage implements IStorage {
 
       if (visit.medications) {
         visit.medications.forEach((med: any) => {
-          medications[med.name] = (medications[med.name] || 0) + 1;
+          const medName = med.drugName || med.name;
+          if (!medications[medName]) {
+            medications[medName] = { count: 0, frequencies: {}, dosages: {} };
+          }
+          medications[medName].count++;
+          
+          if (med.frequency) {
+            medications[medName].frequencies[med.frequency] = (medications[medName].frequencies[med.frequency] || 0) + 1;
+          }
+          if (med.dose) {
+            medications[medName].dosages[med.dose] = (medications[medName].dosages[med.dose] || 0) + 1;
+          }
         });
       }
     });
@@ -609,7 +620,14 @@ export class DatabaseStorage implements IStorage {
         newPatients: 0,
       })),
       ailments: Object.entries(ailments).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
-      medications: Object.entries(medications).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
+      medications: Object.entries(medications)
+        .map(([name, data]) => ({
+          name,
+          count: data.count,
+          commonFrequencies: Object.entries(data.frequencies).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([freq]) => freq),
+          commonDosages: Object.entries(data.dosages).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([dose]) => dose),
+        }))
+        .sort((a, b) => b.count - a.count),
       visitTypes: Object.entries(visitTypes).map(([type, count]) => ({ type, count })),
       summary: {
         totalEarnings,
