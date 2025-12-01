@@ -40,16 +40,17 @@ export default function Settings() {
   const [consultationFee, setConsultationFee] = useState("2000");
   const [isSaving, setIsSaving] = useState(false);
 
-  const { isLoading } = useQuery({
+  const { isLoading, refetch } = useQuery({
     queryKey: ["/api/settings/consultation_fee"],
     queryFn: async () => {
       const response = await fetch("/api/settings/consultation_fee");
       if (!response.ok) return null;
       const data = await response.json();
-      if (data.value) setConsultationFee(data.value);
+      setConsultationFee(data.value || "2000");
       return data;
     },
     enabled: !!user?.email && user.role === "doctor",
+    staleTime: 0,
   });
 
   if (!user) {
@@ -98,6 +99,7 @@ export default function Settings() {
       }
 
       toast({ title: "Consultation fee updated successfully" });
+      refetch();
     } catch (error) {
       toast({ 
         title: "Failed to update consultation fee", 
