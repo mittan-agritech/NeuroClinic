@@ -16,7 +16,7 @@ import {
   type InsertTeleConsultRequest,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, gte, lte, desc, or, ilike, sql } from "drizzle-orm";
+import { eq, and, gte, lte, desc, or, ilike, sql, ne } from "drizzle-orm";
 import { startOfDay, endOfDay, addDays } from "date-fns";
 
 export interface IStorage {
