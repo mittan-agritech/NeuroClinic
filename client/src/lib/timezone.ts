@@ -28,11 +28,11 @@ export function formatTimeIST(dateInput: Date | string | undefined): string {
   const date = convertToIST(dateInput);
   if (isNaN(date.getTime())) return '-';
   
-  // Format as HH:MM IST using IST timezone
+  // Format as HH:MM AM/PM IST using IST timezone
   const formatter = new Intl.DateTimeFormat('en-IN', {
     hour: '2-digit',
     minute: '2-digit',
-    hour12: false,
+    hour12: true,
     timeZone: 'Asia/Kolkata'
   });
   
@@ -72,7 +72,7 @@ export function formatDateTimeIST(dateInput: Date | string | undefined): string 
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-    hour12: false,
+    hour12: true,
     timeZone: 'Asia/Kolkata'
   });
   
