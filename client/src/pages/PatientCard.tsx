@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link, useParams, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -45,6 +45,15 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface PatientWithDetails extends Patient {
   visits: (Visit & { payment?: Payment })[];
@@ -420,8 +429,29 @@ function TestsAndAttachments({ visits }: { visits: (Visit & { payment?: Payment 
 export default function PatientCard() {
   const { id } = useParams<{ id: string }>();
   const [, navigate] = useLocation();
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { isAuthenticated, isLoading: authLoading, user } = useAuth();
   const { toast } = useToast();
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+
+  const deletePatientMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("DELETE", `/api/patients/${id}`);
+    },
+    onSuccess: () => {
+      toast({
+        title: "Success",
+        description: "Patient deleted successfully",
+      });
+      navigate("/patients");
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete patient",
+        variant: "destructive",
+      });
+    },
+  });
 
   const { data: patient, isLoading, error } = useQuery<PatientWithDetails>({
     queryKey: ["/api/patients", id],
@@ -519,7 +549,41 @@ export default function PatientCard() {
               New Visit
             </Button>
           </Link>
+          {user?.role === "doctor" && (
+            <Button
+              variant="destructive"
+              onClick={() => setShowDeleteDialog(true)}
+              disabled={deletePatientMutation.isPending}
+              data-testid="button-delete-patient"
+            >
+              <Trash2 className="w-4 h-4 mr-2" />
+              Delete
+            </Button>
+          )}
         </div>
+
+        <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete Patient</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to delete this patient? This action cannot be undone and will also delete all associated visits and records.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <div className="flex gap-4 justify-end">
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  deletePatientMutation.mutate();
+                  setShowDeleteDialog(false);
+                }}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                Delete
+              </AlertDialogAction>
+            </div>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,7 @@ import {
   AlertCircle,
   Activity,
   Download,
+  Trash2,
 } from "lucide-react";
 import {
   formatDateTime,
@@ -32,6 +33,18 @@ import {
 } from "@/lib/utils";
 import { formatDateTimeIST } from "@/lib/timezone";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import type { Visit, Patient, Payment, Medication } from "@shared/schema";
 
 interface VisitDetails extends Visit {
@@ -112,6 +125,29 @@ export default function VisitDetailsPage() {
   const { id } = useParams();
   const [, navigate] = useLocation();
   const [showPrintModal, setShowPrintModal] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const { user } = useAuth();
+  const { toast } = useToast();
+
+  const deleteVisitMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("DELETE", `/api/visits/${id}`);
+    },
+    onSuccess: () => {
+      toast({
+        title: "Success",
+        description: "Visit deleted successfully",
+      });
+      navigate("/visits");
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete visit",
+        variant: "destructive",
+      });
+    },
+  });
 
   const { data: visit, isLoading } = useQuery<VisitDetails>({
     queryKey: ["/api/visits", id],
@@ -154,15 +190,29 @@ export default function VisitDetailsPage() {
           <ArrowLeft className="w-4 h-4 mr-2" />
           Back to Visits
         </Button>
-        <Button
-          onClick={() => setShowPrintModal(true)}
-          variant="default"
-          size="sm"
-          data-testid="button-print-visit"
-        >
-          <Download className="w-4 h-4 mr-2" />
-          Export as PDF
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            onClick={() => setShowPrintModal(true)}
+            variant="default"
+            size="sm"
+            data-testid="button-print-visit"
+          >
+            <Download className="w-4 h-4 mr-2" />
+            Export as PDF
+          </Button>
+          {user?.role === "doctor" && (
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => setShowDeleteDialog(true)}
+              disabled={deleteVisitMutation.isPending}
+              data-testid="button-delete-visit"
+            >
+              <Trash2 className="w-4 h-4 mr-2" />
+              Delete
+            </Button>
+          )}
+        </div>
       </div>
 
       {visit && (
@@ -172,6 +222,29 @@ export default function VisitDetailsPage() {
           visit={visit}
         />
       )}
+
+      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Visit</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this visit? This action cannot be undone and will also delete associated payment records.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="flex gap-4 justify-end">
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                deleteVisitMutation.mutate();
+                setShowDeleteDialog(false);
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <div className="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Patient Card */}
