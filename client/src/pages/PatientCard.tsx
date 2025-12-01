@@ -525,6 +525,7 @@ export default function PatientCard() {
           <CardContent className="p-6">
             <div className="text-center mb-6">
               <Avatar className="h-20 w-20 mx-auto mb-3">
+                {patient.profileImageUrl && <AvatarImage src={patient.profileImageUrl} alt={patient.fullName} />}
                 <AvatarFallback className="text-2xl bg-primary/10 text-primary">
                   {getInitials(patient.fullName)}
                 </AvatarFallback>

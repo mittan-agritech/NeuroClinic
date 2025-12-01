@@ -147,6 +147,7 @@ export default function PatientForm() {
     if (patient) {
       form.reset({
         fullName: patient.fullName || "",
+        profileImageUrl: patient.profileImageUrl || "",
         gender: patient.gender || "",
         dateOfBirth: patient.dateOfBirth || "",
         maritalStatus: patient.maritalStatus || "",
@@ -285,6 +286,56 @@ export default function PatientForm() {
                   </FormItem>
                 )}
               />
+
+              <div className="md:col-span-2">
+                <FormLabel className="block mb-3">Profile Picture</FormLabel>
+                <div className="flex items-center gap-4">
+                  <div className="relative">
+                    <Avatar className="w-20 h-20">
+                      <AvatarImage src={form.getValues("profileImageUrl") || ""} alt={form.getValues("fullName")} />
+                      <AvatarFallback className="bg-gradient-to-br from-blue-500 to-purple-600 text-white text-lg font-semibold">
+                        {form.getValues("fullName").slice(0, 2).toUpperCase() || "PA"}
+                      </AvatarFallback>
+                    </Avatar>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <label htmlFor="profile-image-input" className="cursor-pointer">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="cursor-pointer"
+                        data-testid="button-upload-patient-photo"
+                        onClick={() => document.getElementById("profile-image-input")?.click()}
+                      >
+                        <Camera className="w-4 h-4 mr-2" />
+                        Upload Photo
+                      </Button>
+                    </label>
+                    <input
+                      id="profile-image-input"
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={handleImageCapture}
+                      className="hidden"
+                      data-testid="input-profile-image"
+                    />
+                    {form.getValues("profileImageUrl") && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => form.setValue("profileImageUrl", "")}
+                        data-testid="button-remove-patient-photo"
+                      >
+                        <X className="w-4 h-4 mr-2" />
+                        Remove Photo
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
 
               <FormField
                 control={form.control}
