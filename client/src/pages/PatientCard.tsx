@@ -100,17 +100,29 @@ function InfoRow({
   icon: Icon,
   label,
   value,
+  href,
 }: {
   icon: React.ElementType;
   label: string;
   value: string | null | undefined;
+  href?: string;
 }) {
   return (
     <div className="flex items-start gap-3 py-2">
       <Icon className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
       <div className="min-w-0">
         <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="text-sm font-medium truncate">{value || "-"}</p>
+        {href && value ? (
+          <a
+            href={href}
+            className="text-sm font-medium truncate text-primary hover:underline"
+            data-testid={`link-${label.toLowerCase().replace(/\s+/g, "-")}`}
+          >
+            {value}
+          </a>
+        ) : (
+          <p className="text-sm font-medium truncate">{value || "-"}</p>
+        )}
       </div>
     </div>
   );
@@ -553,9 +565,15 @@ export default function PatientCard() {
                 icon={Phone}
                 label="Primary Phone"
                 value={patient.primaryPhone}
+                href={patient.primaryPhone ? `tel:${patient.primaryPhone.replace(/\D/g, "")}` : undefined}
               />
               {patient.email && (
-                <InfoRow icon={Mail} label="Email" value={patient.email} />
+                <InfoRow
+                  icon={Mail}
+                  label="Email"
+                  value={patient.email}
+                  href={`mailto:${patient.email}`}
+                />
               )}
               {(patient.city || patient.state) && (
                 <InfoRow
