@@ -4,6 +4,7 @@ import {
   visits,
   payments,
   teleConsultRequests,
+  medicationLibrary,
   type User,
   type UpsertUser,
   type Patient,
